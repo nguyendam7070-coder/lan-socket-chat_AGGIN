@@ -1,0 +1,18 @@
+# Môi trường ảo Python (tuyệt đối không đưa lên GitHub vì nặng ~100MB)
+.venv/
+venv/
+ENV/
+
+# Các file bytecode tạm của Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Thư mục lưu file nhận được khi test (không đưa file rác lên GitHub)
+downloads/*
+!downloads/.gitkeep
+
+# Cấu hình IDE cá nhân
+.vscode/
+.idea/
+.agent/
