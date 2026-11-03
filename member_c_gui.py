@@ -2,15 +2,26 @@
 # FILE CỦA THÀNH VIÊN C: member_c_gui.py
 # VAI TRÒ: Giao diện Người dùng (CustomTkinter GUI + Console CLI + Bộ xử lý lệnh /)
 # ==============================================================================
-# HƯỚNG DẪN ĐỌC HIỂU CHO THÀNH VIÊN C:
-# File này phụ trách toàn bộ phần hiển thị và tương tác với người dùng:
-#   1. Bộ phân tích 7 câu lệnh chuẩn Mục 4.1 của thầy:
-#      /list, /chat <name|number>, /send <file>, /leave, /status <online|away>, /help, /quit
-#   2. Giao diện đồ họa hiện đại bằng CustomTkinter (Dark Mode, danh sách Online bên trái,
-#      huy hiệu tin nhắn chưa đọc, nút chọn gửi File + Thanh tiến trình %).
-#   3. Giao diện Console (--cli) chống vỡ dòng khi đang gõ phím bằng mã ANSI \r\033[K (Mục 4.3).
-#   4. Chế độ chạy thử độc lập (Mock Mode): Chỉ cần bấm Run file này là cửa sổ GUI hiện lên
-#      với 3 người bạn ảo (Minh, Lan, Huy) tự động nhắn tin trả lời để bạn C test giao diện!
+# 1. MỤC TIÊU & MỤC ĐÍCH CỦA THÀNH VIÊN C:
+#    - Mang lại giao diện trực quan, mượt mà cho người dùng trên cả 2 chế độ:
+#      Cửa sổ đồ họa hiện đại CustomTkinter (Dark Mode) VÀ màn hình đen Console (`--cli`).
+#    - Giải quyết triệt để bài toán Mục 4.3 của thầy: "Khi đang gõ phím mà có tin nhắn
+#      bay tới thì chữ đang gõ không bao giờ bị vỡ dòng hay bị mất" (15% tổng điểm).
+#
+# 2. TRÁCH NHIỆM CỤ THỂ TRONG DỰ ÁN:
+#    - Xây dựng bộ phân tích 7 câu lệnh chuẩn Mục 4.1: `/list`, `/chat <name|number>`,
+#      `/send <file>`, `/leave`, `/status <online|away>`, `/help`, `/quit`.
+#    - Thiết kế giao diện `LanChatGUI`: cột danh sách Online bên trái (kèm chấm trạng thái
+#      và chuông báo tin chưa đọc `unread`), khung lịch sử chat, thanh tiến trình
+#      gửi/nhận file `CTkProgressBar` (`0% -> 100%`) và hộp thoại chọn file.
+#    - Thiết kế class `ConsoleCLI`: dùng mã điều khiển ANSI `\r\033[K` + `print_lock`.
+#    - Chủ trì kiểm thử tích hợp, chụp gói tin Wireshark và tổng hợp Báo cáo.
+#
+# 3. QUY TẮC KHI CHỈNH SỬA CODE:
+#    - ĐƯỢC TỰ DO SỬA / THÊM HÀM (Không cần báo ai): Thay đổi màu sắc, font chữ, bố cục
+#      cửa sổ, thêm nút bấm/icon trang trí, nâng cấp `MockController` để tự test.
+#    - CẦN BÁO CHO BẠN B NẾU SỬA: Khi muốn thêm tính năng mới cần gọi hàm mới trong
+#      `ChatController` hoặc thay đổi tham số của `ui_callbacks`.
 # ==============================================================================
 
 import os

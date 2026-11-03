@@ -2,16 +2,24 @@
 # FILE CỦA THÀNH VIÊN A: member_a_network.py
 # VAI TRÒ: Chuyên gia Mạng & Giao thức (UDP Discovery + TCP Framing + Server)
 # ==============================================================================
-# HƯỚNG DẪN ĐỌC HIỂU CHO THÀNH VIÊN A:
-# File này giải quyết 3 yêu cầu kỹ thuật quan trọng nhất về mạng trong đề bài:
-#   1. Đóng khung bản tin TCP (TCP Framing - Mục 5.2):
-#      - MSG|<length>|<utf-8 text>
-#      - FILE|<filename>|<size_in_bytes>|<raw file bytes>
-#      - BYE|
-#      - PEER|<sender_name>|<sender_tcp_port>|  (Gửi kèm khi mới nối TCP để biết ai gọi tới)
-#   2. Phát và Nghe loa UDP ở cổng 9999 (UDP Discovery - Mục 3.1 & 3.2):
-#      - HELLO|<name>|<tcp_port>|<status>
-#   3. Mở cổng TCP chờ bạn bè kết nối tới (TCP Acceptor & TCP Receiver - Mục 5.1)
+# 1. MỤC TIÊU & MỤC ĐÍCH CỦA THÀNH VIÊN A:
+#    - Đảm bảo máy tính giao tiếp qua mạng LAN bằng cả UDP (nhanh, phát quảng bá
+#      cổng 9999) và TCP (tin cậy, truyền tin nhắn và file không mất byte nào).
+#    - Giải quyết bài toán cốt lõi của TCP (Byte Stream): Đóng khung bản tin
+#      (Message Framing - Mục 5.2) bằng `recv_exact()` và `recv_until_pipe()`
+#      để chống dính gói (sticky packets) và chống xé gói (fragmentation).
+#
+# 2. TRÁCH NHIỆM CỤ THỂ TRONG DỰ ÁN:
+#    - Phát bản tin UDP `HELLO|<name>|<tcp_port>|<status>` mỗi 3 giây (Mục 3.1).
+#    - Lắng nghe cổng UDP 9999 để phát hiện bạn bè đang online/away (Mục 3.1 & 3.2).
+#    - Mở cổng TCP Server đón kết nối mới và đọc các gói `PEER`, `MSG`, `FILE`, `BYE`.
+#    - Lưu file nhận được vào thư mục `downloads/`, tự xóa file `.part` nếu đứt mạng (Mục 5.3).
+#
+# 3. QUY TẮC KHI CHỈNH SỬA CODE:
+#    - ĐƯỢC TỰ DO SỬA / THÊM HÀM (Không cần báo ai): Thêm các hàm tiện ích nội bộ
+#      (log gói tin, kiểm tra hợp lệ, tối ưu vòng lặp đọc/ghi, sửa khối test cuối file).
+#    - CẦN BÁO CHO BẠN B NẾU SỬA: Tên class `NetworkEngine`, các hàm `start()`,
+#      `stop()`, `broadcast_now()`, `pack_...()` và tên các khóa trong `callbacks`.
 # ==============================================================================
 
 import os

@@ -2,16 +2,24 @@
 # FILE CỦA THÀNH VIÊN B: member_b_logic.py
 # VAI TRÒ: Quản lý Trạng thái Online (10s Timeout), Phiên Chat, Unread & Gửi File
 # ==============================================================================
-# HƯỚNG DẪN ĐỌC HIỂU CHO THÀNH VIÊN B:
-# File này đóng vai trò là "Bộ não trung tâm" nối giữa Mạng (Bạn A) và Giao diện (Bạn C):
-#   1. Lưu danh sách bạn bè đang Online (tự động xóa người im lặng quá 10 giây).
-#   2. Quản lý việc chọn người chat (/chat <tên hoặc số thứ tự>) và thoát chat (/leave).
-#   3. Phân loại tin nhắn đến:
-#      - Nếu từ người đang chat cùng -> Hiện ngay lên màn hình.
-#      - Nếu từ người khác nhắn tới -> Cất vào hộp thư chờ, tăng biến đếm `unread`
-#        và báo: "[*] New message from Quan (1 unread)".
-#   4. Tạo luồng riêng (Thread) để gửi File (/send <file>) kèm tính % tiến độ
-#      giúp vừa gửi file nặng vừa nhắn tin chat bình thường!
+# 1. MỤC TIÊU & MỤC ĐÍCH CỦA THÀNH VIÊN B:
+#    - Đóng vai trò "Bộ não điều phối trung tâm" nối giữa Tầng Mạng (Bạn A) và
+#      Tầng Giao diện (Bạn C).
+#    - Đảm bảo tính toàn vẹn dữ liệu đa luồng (Thread-safety) bằng `threading.RLock()`
+#      khi nhiều luồng cùng cập nhật danh sách Online, lịch sử chat và bộ đếm unread.
+#
+# 2. TRÁCH NHIỆM CỤ THỂ TRONG DỰ ÁN:
+#    - Duy trì danh sách Online Peers, tự động quét xóa người im lặng quá 10 giây (Mục 3.1).
+#    - Quản lý kết nối chủ động khi người dùng chọn bạn chat (`/chat`) hoặc thoát (`/leave`).
+#    - Phân loại tin nhắn đến: hiện ngay nếu đúng người đang chat, hoặc cất vào hộp thư
+#      chờ và tăng bộ đếm `unread` nếu đến từ người khác (Mục 3.3).
+#    - Khởi chạy luồng gửi file độc lập (`FileSenderThread`) kèm tính `%` tiến độ (Mục 3.4).
+#
+# 3. QUY TẮC KHI CHỈNH SỬA CODE:
+#    - ĐƯỢC TỰ DO SỬA / THÊM HÀM (Không cần báo ai): Thêm các hàm xử lý logic nội bộ,
+#      tìm kiếm/sắp xếp peer, lưu lịch sử, kiểm tra điều kiện file, sửa khối test cuối file.
+#    - CẦN BÁO CHO BẠN C NẾU SỬA: Tên class `ChatController` và tên các hàm public mà
+#      giao diện đang gọi (`start_chat_with`, `send_chat_message`, `send_file`, `ui_callbacks`...).
 # ==============================================================================
 
 import os
