@@ -1,3 +1,4 @@
+** Nhấn tổ hợp phím **`Ctrl + Shift + V`** để mở chế độ xem Markdown trực quan!
 # 📘 TÀI LIỆU 01: GIẢI THÍCH CHI TIẾT YÊU CẦU ĐỀ BÀI CỦA THẦY
 **Môn học:** Mạng Máy Tính (Socket Programming Project)  
 **Tên đề tài:** LAN Chat & File Sharing (Using TCP and UDP Sockets)

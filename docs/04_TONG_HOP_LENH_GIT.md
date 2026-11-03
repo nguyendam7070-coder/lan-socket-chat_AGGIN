@@ -1,3 +1,4 @@
+** Nhấn tổ hợp phím **`Ctrl + Shift + V`** để mở chế độ xem Markdown trực quan!
 # 🧰 TÀI LIỆU 04: TỔNG HỢP TẤT CẢ CÁC LỆNH GIT SẼ DÙNG TRONG DỰ ÁN
 *(Bảng tra cứu nhanh - Cheat Sheet dành cho cả 3 thành viên)*
 

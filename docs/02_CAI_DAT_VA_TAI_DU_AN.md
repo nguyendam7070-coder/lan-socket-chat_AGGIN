@@ -1,3 +1,4 @@
+** Nhấn tổ hợp phím **`Ctrl + Shift + V`** để mở chế độ xem Markdown trực quan!
 # 🛠️ TÀI LIỆU 02: HƯỚNG DẪN TẢI DỰ ÁN, CÀI ĐẶT THƯ VIỆN & GIT
 *(Dành cho các thành viên trong nhóm khi mới bắt đầu trên máy tính của mình)*
 

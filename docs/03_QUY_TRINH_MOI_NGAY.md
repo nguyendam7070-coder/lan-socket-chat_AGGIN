@@ -1,3 +1,4 @@
+** Nhấn tổ hợp phím **`Ctrl + Shift + V`** để mở chế độ xem Markdown trực quan!
 # 📅 TÀI LIỆU 03: QUY TRÌNH THỰC HIỆN MỖI NGÀY TRƯỚC & SAU KHI CODE
 *(Cẩm nang bắt buộc cho cả 3 thành viên A, B, C để làm việc nhóm không bao giờ bị mất code hay xung đột Git)*
 

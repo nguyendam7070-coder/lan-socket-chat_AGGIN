@@ -1,3 +1,4 @@
+** Nhấn tổ hợp phím **`Ctrl + Shift + V`** để mở chế độ xem Markdown trực quan!
 # ✅ TÀI LIỆU 06: BẢNG CHẤM CÔNG CHUNG CỦA NHÓM & RIÊNG TỪNG THÀNH VIÊN
 *(Cách dùng: Khi hoàn thành mục nào, bạn chỉ cần sửa `[ ]` thành `[x]` rồi đẩy lên GitHub. Trên trang web GitHub, các ô `[x]` sẽ hiển thị thành các ô tích màu xanh cực kỳ trực quan!)*
 

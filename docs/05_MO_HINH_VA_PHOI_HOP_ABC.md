@@ -1,3 +1,4 @@
+** Nhấn tổ hợp phím **`Ctrl + Shift + V`** để mở chế độ xem Markdown trực quan!
 # 🧩 TÀI LIỆU 05: MÔ HÌNH HOẠT ĐỘNG DỰ ÁN & QUY TẮC PHỐI HỢP A - B - C
 *(Giải thích mục tiêu, vai trò từng người, cách 3 file kết nối với nhau, và quy tắc khi chỉnh sửa code)*
 
