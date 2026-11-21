@@ -19,8 +19,9 @@ Quy ước Dữ liệu (System Architecture):
 
 import time
 from typing import Optional
-from core_common.constants import PEER_TIMEOUT
 
+try:
+    from core_common.constants import PEER_TIMEOUT
 except ImportError:
     try:
         from .constants import PEER_TIMEOUT
@@ -34,47 +35,54 @@ class Peer:
         name: str = "",
         ip: str = "", 
         tcp_port: int = 0,
-        status: str = ""
+        status: str = "online",
         last_seen: Optional[float] = None
     ) -> None:
         self.name = name
         self.ip = ip
-        self.tcp_port = tcp_port
+        self.tcp_port = int(tcp_port)
         self.status = status
-    #Thời điểm nhìn thấy gói tin lần cuối
+        # Thời điểm nhìn thấy gói tin lần cuối (timestamp giây)
         self.last_seen: float = last_seen if last_seen is not None else time.time()
-    
 
-    #Định danh duy nhất của Peer trên toàn mạng LAN, định danh bằng cụm IP-Port
+    @property
+
+#Định danh duy nhất của Peer trên toàn mạng LAN, ghép bằng cụm IP:TCP_Port.
+
     def peer_id(self) -> str:
-        return f"{self.id}:{self.tcp_port}"
 
-    #Kiểm tra xem Peer này đã rời đi chưa, so sánh thời gian timeout với thời gian thực trừ lastseen
+        return f"{self.ip}:{self.tcp_port}"
+    
+        #Kiểm tra xem Peer này đã im lặng quá thời gian timeout chưa.
     def is_expired(self, timeout: float = PEER_TIMEOUT) -> bool:
+
         return (time.time() - self.last_seen) > timeout
 
 
-    #Cập nhật lại thông tin trạng thái cho Peer
+
+
+        #Cập nhật lại thông tin trạng thái và làm mới thời gian nhìn thấy lần cuối.
+
     def touch(self, name: str, status: str) -> None:
+
         self.name = name
         self.status = status
         self.last_seen = time.time()
 
- 
+
 class ChatMessage:
     def __init__(
         self,
         sender_name: str,
         text: str,
         is_me: bool = False,
-
+        timestamp: Optional[str] = None
     ) -> None:
         self.sender_name = sender_name
         self.text = text
         self.is_me = is_me
+        self.timestamp = timestamp if timestamp is not None else time.strftime("%H:%M:%S")
 
-
-    #Định dạng dòng hiển thị tin nhắn để render lên GUI/CLI       
-    def format_line() -> str:
+    def format_line(self) -> str:
         return f"[{self.sender_name}] {self.text}"
 
