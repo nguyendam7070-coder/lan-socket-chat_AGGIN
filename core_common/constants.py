@@ -15,3 +15,8 @@ Quy ước Dữ liệu (System Architecture):
         * DOWNLOAD_DIR: str ("downloads")
 """
 
+UDP_PORT = 9999
+BROADCAST_INTERVAL = 3.0
+CHUNK_SIZE = 65536
+PEER_TIMEOUT = 10.0
+DOWNLOAD_DIR = "downloads"
