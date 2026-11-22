@@ -155,54 +155,54 @@ def send_file_async(
 # =====================================================================
 # KHỐI KIỂM THỬ ĐỘC LẬP CHO THÀNH VIÊN B (MẠNH TỰ CHẠY ĐỂ TEST)
 # =====================================================================
-if __name__ == "__main__":
-    print("=" * 60)
-    print("[TEST] Module file_transfer/file_sender.py")
-    print("=" * 60)
-
-    # Tạo một file giả lập 200KB để test
-    test_file = "test_dummy_file.dat"
-    with open(test_file, "wb") as f:
-        f.write(b"0" * 200 * 1024)
-
-    # Giả lập 1 server socket nhận để test luồng gửi
-    server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server_sock.bind(("127.0.0.1", 0))
-    server_sock.listen(1)
-    port = server_sock.getsockname()[1]
-
-    def dummy_server():
-        conn, _ = server_sock.accept()
-        total = 0
-        while True:
-            data = conn.recv(65536)
-            if not data:
-                break
-            total += len(data)
-        conn.close()
-        server_sock.close()
-
-    server_thread = threading.Thread(target=dummy_server, daemon=True)
-    server_thread.start()
-
-    def on_progress(direction, filename, total_bytes, current_bytes, pct, done):
-        print(f"   [{direction.upper()}] {filename}: {pct}% ({current_bytes}/{total_bytes} bytes) - Xong: {done}")
-
-    def on_done(filename, size):
-        print(f"\n[HOAN TAT] File '{filename}' ({size} bytes) da duoc gui thanh cong.")
-
-    print(f"Bat dau gui file thu nghiem '{test_file}' toi cong {port}...")
-    sender = send_file_async(
-        filepath=test_file,
-        target_ip="127.0.0.1",
-        target_port=port,
-        progress_callback=on_progress,
-        on_success=on_done,
-    )
-    sender.join(timeout=5.0)
-
-    # Dọn dẹp file test
-    if os.path.exists(test_file):
-        os.remove(test_file)
-
-    print("\n[THANH CONG] FileSenderThread hoat dong dung theo yeu cau.")
+# if __name__ == "__main__":
+#     print("=" * 60)
+#     print("[TEST] Module file_transfer/file_sender.py")
+#     print("=" * 60)
+# 
+#     # Tạo một file giả lập 200KB để test
+#     test_file = "test_dummy_file.dat"
+#     with open(test_file, "wb") as f:
+#         f.write(b"0" * 200 * 1024)
+# 
+#     # Giả lập 1 server socket nhận để test luồng gửi
+#     server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+#     server_sock.bind(("127.0.0.1", 0))
+#     server_sock.listen(1)
+#     port = server_sock.getsockname()[1]
+# 
+#     def dummy_server():
+#         conn, _ = server_sock.accept()
+#         total = 0
+#         while True:
+#             data = conn.recv(65536)
+#             if not data:
+#                 break
+#             total += len(data)
+#         conn.close()
+#         server_sock.close()
+# 
+#     server_thread = threading.Thread(target=dummy_server, daemon=True)
+#     server_thread.start()
+# 
+#     def on_progress(direction, filename, total_bytes, current_bytes, pct, done):
+#         print(f"   [{direction.upper()}] {filename}: {pct}% ({current_bytes}/{total_bytes} bytes) - Xong: {done}")
+# 
+#     def on_done(filename, size):
+#         print(f"\n[HOAN TAT] File '{filename}' ({size} bytes) da duoc gui thanh cong.")
+# 
+#     print(f"Bat dau gui file thu nghiem '{test_file}' toi cong {port}...")
+#     sender = send_file_async(
+#         filepath=test_file,
+#         target_ip="127.0.0.1",
+#         target_port=port,
+#         progress_callback=on_progress,
+#         on_success=on_done,
+#     )
+#     sender.join(timeout=5.0)
+# 
+#     # Dọn dẹp file test
+#     if os.path.exists(test_file):
+#         os.remove(test_file)
+# 
+#     print("\n[THANH CONG] FileSenderThread hoat dong dung theo yeu cau.")

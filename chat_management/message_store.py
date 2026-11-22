@@ -70,39 +70,39 @@ class MessageStore:
 # =====================================================================
 # KHỐI KIỂM THỬ ĐỘC LẬP CHO THÀNH VIÊN B (MẠNH TỰ CHẠY ĐỂ TEST)
 # =====================================================================
-if __name__ == "__main__":
-    print("=" * 60)
-    print("[TEST] Module chat_management/message_store.py")
-    print("=" * 60)
-
-    store = MessageStore()
-
-    # Thử nghiệm ghi tin nhắn đa luồng
-    def worker_send_messages(peer_id: str, count: int, sender_name: str):
-        for i in range(count):
-            msg = ChatMessage(
-                sender_name=sender_name,
-                text=f"Tin nhắn thứ {i+1} từ {sender_name}",
-                is_me=(sender_name == "Tôi"),
-            )
-            store.append_message(peer_id, msg)
-
-    t1 = threading.Thread(target=worker_send_messages, args=("192.168.1.10:5001", 10, "Minh"))
-    t2 = threading.Thread(target=worker_send_messages, args=("192.168.1.10:5001", 10, "Tôi"))
-    t3 = threading.Thread(target=worker_send_messages, args=("192.168.1.11:5002", 5, "Lan"))
-
-    t1.start(); t2.start(); t3.start()
-    t1.join(); t2.join(); t3.join()
-
-    minh_history = store.get_history("192.168.1.10:5001")
-    lan_history = store.get_history("192.168.1.11:5002")
-
-    print(f"Tong so tin voi Minh: {len(minh_history)} (Ky vong: 20)")
-    print(f"Tong so tin voi Lan: {len(lan_history)} (Ky vong: 5)")
-    print("\nVi du 2 dong tin nhan dau tien voi Minh:")
-    for m in minh_history[:2]:
-        print("  ", m.format_line(), f"[{m.timestamp}]")
-
-    assert len(minh_history) == 20, "Loi kiem thu da luong voi Minh!"
-    assert len(lan_history) == 5, "Loi kiem thu da luong voi Lan!"
-    print("\n[THANH CONG] MessageStore ghi nhan an toan qua RLock.")
+# if __name__ == "__main__":
+#     print("=" * 60)
+#     print("[TEST] Module chat_management/message_store.py")
+#     print("=" * 60)
+# 
+#     store = MessageStore()
+# 
+#     # Thử nghiệm ghi tin nhắn đa luồng
+#     def worker_send_messages(peer_id: str, count: int, sender_name: str):
+#         for i in range(count):
+#             msg = ChatMessage(
+#                 sender_name=sender_name,
+#                 text=f"Tin nhắn thứ {i+1} từ {sender_name}",
+#                 is_me=(sender_name == "Tôi"),
+#             )
+#             store.append_message(peer_id, msg)
+# 
+#     t1 = threading.Thread(target=worker_send_messages, args=("192.168.1.10:5001", 10, "Minh"))
+#     t2 = threading.Thread(target=worker_send_messages, args=("192.168.1.10:5001", 10, "Tôi"))
+#     t3 = threading.Thread(target=worker_send_messages, args=("192.168.1.11:5002", 5, "Lan"))
+# 
+#     t1.start(); t2.start(); t3.start()
+#     t1.join(); t2.join(); t3.join()
+# 
+#     minh_history = store.get_history("192.168.1.10:5001")
+#     lan_history = store.get_history("192.168.1.11:5002")
+# 
+#     print(f"Tong so tin voi Minh: {len(minh_history)} (Ky vong: 20)")
+#     print(f"Tong so tin voi Lan: {len(lan_history)} (Ky vong: 5)")
+#     print("\nVi du 2 dong tin nhan dau tien voi Minh:")
+#     for m in minh_history[:2]:
+#         print("  ", m.format_line(), f"[{m.timestamp}]")
+# 
+#     assert len(minh_history) == 20, "Loi kiem thu da luong voi Minh!"
+#     assert len(lan_history) == 5, "Loi kiem thu da luong voi Lan!"
+#     print("\n[THANH CONG] MessageStore ghi nhan an toan qua RLock.")

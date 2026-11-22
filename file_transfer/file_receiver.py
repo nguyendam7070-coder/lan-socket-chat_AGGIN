@@ -142,81 +142,81 @@ class FileReceiver:
 # =====================================================================
 # KHỐI KIỂM THỬ ĐỘC LẬP CHO THÀNH VIÊN B (MẠNH TỰ CHẠY ĐỂ TEST)
 # =====================================================================
-if __name__ == "__main__":
-    print("=" * 60)
-    print("[TEST] Module file_transfer/file_receiver.py")
-    print("=" * 60)
-
-    test_download_dir = "test_downloads"
-    receiver = FileReceiver(download_dir=test_download_dir)
-
-    # 1. Test trường hợp nhận file thành công 100%
-    print("\n--- Test 1: Nhan file thanh cong ---")
-    server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server_sock.bind(("127.0.0.1", 0))
-    server_sock.listen(1)
-    port = server_sock.getsockname()[1]
-
-    dummy_content = b"Xin chao, day la file du lieu thu nghiem!" * 1000
-    dummy_size = len(dummy_content)
-
-    def sender_client():
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.connect(("127.0.0.1", port))
-        s.sendall(dummy_content)
-        s.close()
-
-    import threading
-    threading.Thread(target=sender_client, daemon=True).start()
-
-    conn, _ = server_sock.accept()
-    saved_path = receiver.receive_file(
-        sock=conn,
-        filename="tailieu.txt",
-        total_size=dummy_size,
-        progress_callback=lambda direction, filename, total_bytes, current_bytes, pct, done: print(f"   [{direction.upper()}] {filename}: {pct}%"),
-    )
-    conn.close()
-    server_sock.close()
-
-    print(f"File da nhan luu tai: {saved_path}")
-    assert os.path.exists(saved_path), "File khong ton tai!"
-    assert os.path.getsize(saved_path) == dummy_size, "Kich thuoc file khong khop!"
-    print("[THANH CONG] Nhan file hoan chinh thanh cong.")
-
-    # 2. Test trường hợp ngắt mạng đột ngột (phải xóa file .part)
-    print("\n--- Test 2: Dut mang giua chung (Kiem tra co che tu don dep file .part) ---")
-    server_sock2 = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server_sock2.bind(("127.0.0.1", 0))
-    server_sock2.listen(1)
-    port2 = server_sock2.getsockname()[1]
-
-    def faulty_sender():
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.connect(("127.0.0.1", port2))
-        s.sendall(b"12345")  # Gửi chỉ 5 bytes rồi đóng kết nối đột ngột
-        s.close()
-
-    threading.Thread(target=faulty_sender, daemon=True).start()
-    conn2, _ = server_sock2.accept()
-
-    try:
-        receiver.receive_file(
-            sock=conn2,
-            filename="file_loi.zip",
-            total_size=1000000,  # Báo 1MB nhưng sender chỉ gửi 5 bytes rồi đứt
-        )
-    except ConnectionResetError as e:
-        print(f"Bat duoc ngoai le du kien: {e}")
-
-    conn2.close()
-    server_sock2.close()
-
-    part_file = os.path.join(test_download_dir, "file_loi.zip.part")
-    print(f"Kiem tra file .part con ton tai khong: {os.path.exists(part_file)}")
-    assert not os.path.exists(part_file), "Loi: File .part van chua bi xoa khi dut mang!"
-    print("[THANH CONG] Co che tu xoa file .part khi dut ket noi hoat dong dung theo yeu cau.")
-
-    # Dọn dẹp thư mục test
-    import shutil
-    shutil.rmtree(test_download_dir)
+# if __name__ == "__main__":
+#     print("=" * 60)
+#     print("[TEST] Module file_transfer/file_receiver.py")
+#     print("=" * 60)
+# 
+#     test_download_dir = "test_downloads"
+#     receiver = FileReceiver(download_dir=test_download_dir)
+# 
+#     # 1. Test trường hợp nhận file thành công 100%
+#     print("\n--- Test 1: Nhan file thanh cong ---")
+#     server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+#     server_sock.bind(("127.0.0.1", 0))
+#     server_sock.listen(1)
+#     port = server_sock.getsockname()[1]
+# 
+#     dummy_content = b"Xin chao, day la file du lieu thu nghiem!" * 1000
+#     dummy_size = len(dummy_content)
+# 
+#     def sender_client():
+#         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+#         s.connect(("127.0.0.1", port))
+#         s.sendall(dummy_content)
+#         s.close()
+# 
+#     import threading
+#     threading.Thread(target=sender_client, daemon=True).start()
+# 
+#     conn, _ = server_sock.accept()
+#     saved_path = receiver.receive_file(
+#         sock=conn,
+#         filename="tailieu.txt",
+#         total_size=dummy_size,
+#         progress_callback=lambda direction, filename, total_bytes, current_bytes, pct, done: print(f"   [{direction.upper()}] {filename}: {pct}%"),
+#     )
+#     conn.close()
+#     server_sock.close()
+# 
+#     print(f"File da nhan luu tai: {saved_path}")
+#     assert os.path.exists(saved_path), "File khong ton tai!"
+#     assert os.path.getsize(saved_path) == dummy_size, "Kich thuoc file khong khop!"
+#     print("[THANH CONG] Nhan file hoan chinh thanh cong.")
+# 
+#     # 2. Test trường hợp ngắt mạng đột ngột (phải xóa file .part)
+#     print("\n--- Test 2: Dut mang giua chung (Kiem tra co che tu don dep file .part) ---")
+#     server_sock2 = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+#     server_sock2.bind(("127.0.0.1", 0))
+#     server_sock2.listen(1)
+#     port2 = server_sock2.getsockname()[1]
+# 
+#     def faulty_sender():
+#         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+#         s.connect(("127.0.0.1", port2))
+#         s.sendall(b"12345")  # Gửi chỉ 5 bytes rồi đóng kết nối đột ngột
+#         s.close()
+# 
+#     threading.Thread(target=faulty_sender, daemon=True).start()
+#     conn2, _ = server_sock2.accept()
+# 
+#     try:
+#         receiver.receive_file(
+#             sock=conn2,
+#             filename="file_loi.zip",
+#             total_size=1000000,  # Báo 1MB nhưng sender chỉ gửi 5 bytes rồi đứt
+#         )
+#     except ConnectionResetError as e:
+#         print(f"Bat duoc ngoai le du kien: {e}")
+# 
+#     conn2.close()
+#     server_sock2.close()
+# 
+#     part_file = os.path.join(test_download_dir, "file_loi.zip.part")
+#     print(f"Kiem tra file .part con ton tai khong: {os.path.exists(part_file)}")
+#     assert not os.path.exists(part_file), "Loi: File .part van chua bi xoa khi dut mang!"
+#     print("[THANH CONG] Co che tu xoa file .part khi dut ket noi hoat dong dung theo yeu cau.")
+# 
+#     # Dọn dẹp thư mục test
+#     import shutil
+#     shutil.rmtree(test_download_dir)

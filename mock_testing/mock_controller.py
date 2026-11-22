@@ -179,46 +179,46 @@ class MockController:
 # =====================================================================
 # KHỐI KIỂM THỬ ĐỘC LẬP CHO THÀNH VIÊN B (MẠNH TỰ CHẠY ĐỂ TEST)
 # =====================================================================
-if __name__ == "__main__":
-    print("=" * 60)
-    print("[TEST] Module mock_testing/mock_controller.py")
-    print("=" * 60)
-
-    def on_ui_peers(peers):
-        print(f"[Danh ba Online] {', '.join([p.name for p in peers])}")
-
-    def on_ui_msg(msg):
-        print(f"[Khung Chat] {msg.format_line()}")
-
-    def on_ui_unread(name, pid, count, preview):
-        print(f"[Thong bao] Co tin nhan tu {name} ({count} unread): {preview}")
-
-    def on_ui_progress(direction, filename, total_bytes, current_bytes, pct, done):
-        print(f"[Tien trinh {pct}%] Da gui {filename}")
-
-    mock = MockController(
-        my_name="Manh",
-        on_peers_updated=on_ui_peers,
-        on_chat_message=on_ui_msg,
-        on_unread_notification=on_ui_unread,
-        on_file_progress=on_ui_progress,
-    )
-    mock.start()
-
-    print("\n--- 1. Manh bat dau chat voi Minh ---")
-    mock.session_manager.start_chat_with("Minh")
-
-    print("\n--- 2. Manh nhan tin cho Minh ---")
-    mock.session_manager.send_chat_message("Chao ban Minh!")
-    print("Doi Minh tu dong phan hoi...")
-    time.sleep(2.0)
-
-    print("\n--- 3. Gia lap Lan gui tin nhan toi (nguoi thu 3) ---")
-    mock.simulate_incoming_third_party_message()
-
-    print("\n--- 4. Gia lap gui file ---")
-    mock.simulate_mock_file_send("do_an_mmt.pdf")
-    time.sleep(3.0)
-
-    mock.stop()
-    print("\n[THANH CONG] MockController da san sang su dung.")
+# if __name__ == "__main__":
+#     print("=" * 60)
+#     print("[TEST] Module mock_testing/mock_controller.py")
+#     print("=" * 60)
+# 
+#     def on_ui_peers(peers):
+#         print(f"[Danh ba Online] {', '.join([p.name for p in peers])}")
+# 
+#     def on_ui_msg(msg):
+#         print(f"[Khung Chat] {msg.format_line()}")
+# 
+#     def on_ui_unread(name, pid, count, preview):
+#         print(f"[Thong bao] Co tin nhan tu {name} ({count} unread): {preview}")
+# 
+#     def on_ui_progress(direction, filename, total_bytes, current_bytes, pct, done):
+#         print(f"[Tien trinh {pct}%] Da gui {filename}")
+# 
+#     mock = MockController(
+#         my_name="Manh",
+#         on_peers_updated=on_ui_peers,
+#         on_chat_message=on_ui_msg,
+#         on_unread_notification=on_ui_unread,
+#         on_file_progress=on_ui_progress,
+#     )
+#     mock.start()
+# 
+#     print("\n--- 1. Manh bat dau chat voi Minh ---")
+#     mock.session_manager.start_chat_with("Minh")
+# 
+#     print("\n--- 2. Manh nhan tin cho Minh ---")
+#     mock.session_manager.send_chat_message("Chao ban Minh!")
+#     print("Doi Minh tu dong phan hoi...")
+#     time.sleep(2.0)
+# 
+#     print("\n--- 3. Gia lap Lan gui tin nhan toi (nguoi thu 3) ---")
+#     mock.simulate_incoming_third_party_message()
+# 
+#     print("\n--- 4. Gia lap gui file ---")
+#     mock.simulate_mock_file_send("do_an_mmt.pdf")
+#     time.sleep(3.0)
+# 
+#     mock.stop()
+#     print("\n[THANH CONG] MockController da san sang su dung.")

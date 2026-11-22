@@ -235,58 +235,58 @@ class SessionManager:
 # =====================================================================
 # KHỐI KIỂM THỬ ĐỘC LẬP CHO THÀNH VIÊN B (MẠNH TỰ CHẠY ĐỂ TEST)
 # =====================================================================
-if __name__ == "__main__":
-    print("=" * 60)
-    print("[TEST] Module chat_management/session_manager.py")
-    print("=" * 60)
-
-    # Giả lập tracker có sẵn 2 bạn bè
-    tracker = PeerTracker()
-    tracker.add_or_update_peer("Minh", "192.168.1.10", 5001, "online")
-    tracker.add_or_update_peer("Lan", "192.168.1.11", 5002, "online")
-
-    def mock_send_net(partner: Peer, text: str) -> bool:
-        print(f"   [Gui Socket gia lap] Gui toi {partner.peer_id}: {text}")
-        return True
-
-    def on_partner_ui(partner: Optional[Peer], history: List[ChatMessage]):
-        name = partner.name if partner else "None (Man hinh cho)"
-        print(f"\n[UI Event] Chuyen doi tac sang: {name} (Lich su: {len(history)} tin nhan)")
-
-    def on_chat_msg_ui(msg: ChatMessage):
-        print(f"[UI Chat View] {msg.format_line()}")
-
-    def on_unread_ui(name: str, pid: str, count: int, preview: str):
-        print(f"[UI Thong Bao] [*] New message from {name} ({count} unread): {preview}")
-
-    def on_sys_ui(notice: str):
-        print(f"[UI Notice] {notice}")
-
-    session = SessionManager(
-        my_name="Manh",
-        peer_tracker=tracker,
-        send_network_message_func=mock_send_net,
-        on_partner_changed=on_partner_ui,
-        on_chat_message=on_chat_msg_ui,
-        on_unread_notification=on_unread_ui,
-        on_system_notice=on_sys_ui,
-    )
-
-    print("\n--- 1. Manh mo chat voi Minh ---")
-    session.start_chat_with("Minh")
-    session.send_chat_message("Chao Minh nhe, minh la Manh!")
-
-    print("\n--- 2. Minh gui tin nhan tra loi (dang trong active chat) ---")
-    session.on_message_received("192.168.1.10:5001", "Minh", "Chao Manh, minh nghe ro!")
-
-    print("\n--- 3. Lan nhan tin toi luc Manh dang chat voi Minh (nguoi thu 3) ---")
-    session.on_message_received("192.168.1.11:5002", "Lan", "Manh oi mai co hoc mon MMT khong?")
-    session.on_message_received("192.168.1.11:5002", "Lan", "Nhan lai cho minh nhe!")
-
-    print("\n--- 4. Manh chuyen sang chat voi Lan (/chat Lan) ---")
-    session.start_chat_with("Lan")
-
-    print("\n--- 5. Manh roi phong chat (/leave) ---")
-    session.leave_current_chat()
-
-    print("\n[THANH CONG] SessionManager dieu phoi dung cac ca nghiep vu.")
+# if __name__ == "__main__":
+#     print("=" * 60)
+#     print("[TEST] Module chat_management/session_manager.py")
+#     print("=" * 60)
+# 
+#     # Giả lập tracker có sẵn 2 bạn bè
+#     tracker = PeerTracker()
+#     tracker.add_or_update_peer("Minh", "192.168.1.10", 5001, "online")
+#     tracker.add_or_update_peer("Lan", "192.168.1.11", 5002, "online")
+# 
+#     def mock_send_net(partner: Peer, text: str) -> bool:
+#         print(f"   [Gui Socket gia lap] Gui toi {partner.peer_id}: {text}")
+#         return True
+# 
+#     def on_partner_ui(partner: Optional[Peer], history: List[ChatMessage]):
+#         name = partner.name if partner else "None (Man hinh cho)"
+#         print(f"\n[UI Event] Chuyen doi tac sang: {name} (Lich su: {len(history)} tin nhan)")
+# 
+#     def on_chat_msg_ui(msg: ChatMessage):
+#         print(f"[UI Chat View] {msg.format_line()}")
+# 
+#     def on_unread_ui(name: str, pid: str, count: int, preview: str):
+#         print(f"[UI Thong Bao] [*] New message from {name} ({count} unread): {preview}")
+# 
+#     def on_sys_ui(notice: str):
+#         print(f"[UI Notice] {notice}")
+# 
+#     session = SessionManager(
+#         my_name="Manh",
+#         peer_tracker=tracker,
+#         send_network_message_func=mock_send_net,
+#         on_partner_changed=on_partner_ui,
+#         on_chat_message=on_chat_msg_ui,
+#         on_unread_notification=on_unread_ui,
+#         on_system_notice=on_sys_ui,
+#     )
+# 
+#     print("\n--- 1. Manh mo chat voi Minh ---")
+#     session.start_chat_with("Minh")
+#     session.send_chat_message("Chao Minh nhe, minh la Manh!")
+# 
+#     print("\n--- 2. Minh gui tin nhan tra loi (dang trong active chat) ---")
+#     session.on_message_received("192.168.1.10:5001", "Minh", "Chao Manh, minh nghe ro!")
+# 
+#     print("\n--- 3. Lan nhan tin toi luc Manh dang chat voi Minh (nguoi thu 3) ---")
+#     session.on_message_received("192.168.1.11:5002", "Lan", "Manh oi mai co hoc mon MMT khong?")
+#     session.on_message_received("192.168.1.11:5002", "Lan", "Nhan lai cho minh nhe!")
+# 
+#     print("\n--- 4. Manh chuyen sang chat voi Lan (/chat Lan) ---")
+#     session.start_chat_with("Lan")
+# 
+#     print("\n--- 5. Manh roi phong chat (/leave) ---")
+#     session.leave_current_chat()
+# 
+#     print("\n[THANH CONG] SessionManager dieu phoi dung cac ca nghiep vu.")

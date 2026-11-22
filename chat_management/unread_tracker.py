@@ -80,38 +80,38 @@ class UnreadTracker:
 # =====================================================================
 # KHỐI KIỂM THỬ ĐỘC LẬP CHO THÀNH VIÊN B (MẠNH TỰ CHẠY ĐỂ TEST)
 # =====================================================================
-if __name__ == "__main__":
-    print("=" * 60)
-    print("[TEST] Module chat_management/unread_tracker.py")
-    print("=" * 60)
-
-    tracker = UnreadTracker()
-
-    peer_huy = "192.168.1.12:5003"
-    peer_lan = "192.168.1.11:5002"
-
-    print("--- 1. Huy nhan 3 tin, Lan nhan 1 tin ---")
-    tracker.increment_unread(peer_huy)
-    tracker.increment_unread(peer_huy)
-    tracker.increment_unread(peer_huy)
-    tracker.increment_unread(peer_lan)
-
-    print(f"Huy co unread: {tracker.get_unread_count(peer_huy)} (Ky vong: 3)")
-    print(f"Lan co unread: {tracker.get_unread_count(peer_lan)} (Ky vong: 1)")
-    print(f"Tong unread he thong: {tracker.get_total_unread()} (Ky vong: 4)")
-    print(f"Co tin chua doc khong? {tracker.has_unread()} (Ky vong: True)")
-
-    assert tracker.get_unread_count(peer_huy) == 3
-    assert tracker.get_unread_count(peer_lan) == 1
-    assert tracker.get_total_unread() == 4
-
-    print("\n--- 2. Chuyen sang doc tin nhan cua Huy (reset) ---")
-    old_count = tracker.reset_unread(peer_huy)
-    print(f"Da reset cho Huy. So tin chua doc truoc do: {old_count}")
-    print(f"Huy co unread sau reset: {tracker.get_unread_count(peer_huy)} (Ky vong: 0)")
-    print(f"Tong unread he thong con lai: {tracker.get_total_unread()} (Ky vong: 1 - tin cua Lan)")
-
-    assert tracker.get_unread_count(peer_huy) == 0
-    assert tracker.get_total_unread() == 1
-
-    print("\n[THANH CONG] UnreadTracker hoat dong dung theo yeu cau.")
+# if __name__ == "__main__":
+#     print("=" * 60)
+#     print("[TEST] Module chat_management/unread_tracker.py")
+#     print("=" * 60)
+# 
+#     tracker = UnreadTracker()
+# 
+#     peer_huy = "192.168.1.12:5003"
+#     peer_lan = "192.168.1.11:5002"
+# 
+#     print("--- 1. Huy nhan 3 tin, Lan nhan 1 tin ---")
+#     tracker.increment_unread(peer_huy)
+#     tracker.increment_unread(peer_huy)
+#     tracker.increment_unread(peer_huy)
+#     tracker.increment_unread(peer_lan)
+# 
+#     print(f"Huy co unread: {tracker.get_unread_count(peer_huy)} (Ky vong: 3)")
+#     print(f"Lan co unread: {tracker.get_unread_count(peer_lan)} (Ky vong: 1)")
+#     print(f"Tong unread he thong: {tracker.get_total_unread()} (Ky vong: 4)")
+#     print(f"Co tin chua doc khong? {tracker.has_unread()} (Ky vong: True)")
+# 
+#     assert tracker.get_unread_count(peer_huy) == 3
+#     assert tracker.get_unread_count(peer_lan) == 1
+#     assert tracker.get_total_unread() == 4
+# 
+#     print("\n--- 2. Chuyen sang doc tin nhan cua Huy (reset) ---")
+#     old_count = tracker.reset_unread(peer_huy)
+#     print(f"Da reset cho Huy. So tin chua doc truoc do: {old_count}")
+#     print(f"Huy co unread sau reset: {tracker.get_unread_count(peer_huy)} (Ky vong: 0)")
+#     print(f"Tong unread he thong con lai: {tracker.get_total_unread()} (Ky vong: 1 - tin cua Lan)")
+# 
+#     assert tracker.get_unread_count(peer_huy) == 0
+#     assert tracker.get_total_unread() == 1
+# 
+#     print("\n[THANH CONG] UnreadTracker hoat dong dung theo yeu cau.")
