@@ -2,17 +2,16 @@
 Module: main.py
 Mục đích: Điểm khởi chạy chính toàn hệ thống, tiếp nhận tham số CLI và kết nối các tầng kiến trúc.
 
-Quy ước Dữ liệu (System Architecture):
-- Đầu vào (Input):
-    + Tham số dòng lệnh người dùng nhập vào:
-        * `--name <str>`: Tên hiển thị người dùng (mặc định "Quan").
-        * `--port <int>`: Cổng TCP lắng nghe của máy (mặc định 5000).
-        * `--cli`: Chạy chế độ Console thay vì GUI.
-        * `--mock`: Chạy chế độ kiểm thử bạn ảo độc lập.
-- Đầu ra (Output):
-    + Khởi tạo các module hạ tầng tương ứng:
-        * Khởi tạo `core_common/`, `peer_discovery/`, `network_framing/`, `tcp_transport/`.
-        * Kết nối bộ điều khiển `chat_management/` với `ui_gui/` hoặc `ui_cli/`.
-        * Lắng nghe tín hiệu ngắt (Ctrl+C / Đóng cửa sổ) để giải phóng tài nguyên an toàn.
-"""
+Thư viện cần dùng (Imports):
+- `sys`, `argparse`, `logging`, `signal`, `typing`
 
+Tên Hàm / Tên Lớp & Quy ước Tham số chuẩn:
+• `parse_arguments() -> argparse.Namespace`
+  - Tiếp nhận tham số CLI: `--name <str>`, `--port <int>`, `--cli`, `--mock`.
+• `setup_logging(level: int = logging.INFO) -> None`
+  - Cấu hình format logging toàn hệ thống.
+• `setup_shutdown_handlers(cleanup_callbacks: List[Callable[[], None]]) -> None`
+  - Bắt tín hiệu ngắt (Ctrl+C / Đóng cửa sổ) để giải phóng tài nguyên an toàn.
+• `main() -> None`
+  - Khởi tạo các module hạ tầng (core_common, peer_discovery, network_framing, tcp_transport) và mở UI tương ứng.
+"""

@@ -1,18 +1,24 @@
 """
 Module: peer_discovery/peer_tracker.py
 Mục đích: Quản lý danh bạ trực tuyến (Online list) và tự động xóa peer hết hạn (10s).
-Phụ trách: Thành viên B (Mạnh)
 
-Quy ước Dữ liệu (System Architecture):
-- Đầu vào (Input):
-    + Tín hiệu từ `udp_listener.py`: (name: str, sender_ip: str, tcp_port: int, status: str)
-    + Yêu cầu kiểm tra từ Timer loop (quét mỗi 1s).
-- Đầu ra (Output):
-    + Danh sách các đối tượng Peer đang online:
-        * `get_online_peers() -> list[Peer]`
-    + Tín hiệu thông báo thay đổi (callback lên Tầng Logic / UI):
-        * `on_peers_updated(peer_list)`
-        * `on_peer_offline(peer: Peer)`
+Thư viện cần dùng (Imports):
+- `time`, `threading`, `logging`, `typing`, `core_common.models`, `core_common.constants`
+
+Tên Hàm / Tên Lớp & Quy ước Tham số chuẩn:
+Class `PeerTracker`:
+• `register_or_update_peer(name, ip, tcp_port, status) -> Tuple[Peer, bool]`
+  - Tiếp nhận gói HELLO; cập nhật touch() nếu đã có, tạo mới nếu chưa.
+• `remove_peer(peer_id: str) -> Optional[Peer]`
+  - Xóa peer khỏi danh bạ khi nhận BYE hoặc ngắt kết nối.
+• `get_peer(peer_id: str) -> Optional[Peer]`
+  - Lấy đối tượng Peer theo peer_id ("ip:port").
+• `get_online_peers() -> List[Peer]`
+  - Trả về danh sách các bạn bè hiện đang online còn hiệu lực.
+• `start_expiry_sweeper(on_peers_updated, on_peer_offline, timeout=10.0, interval=1.0) -> Tuple[threading.Thread, threading.Event]`
+  - Khởi chạy luồng định kỳ mỗi 1.0s quét và lọc bỏ peer quá 10s im lặng.
+• `stop_expiry_sweeper(stop_event: threading.Event) -> None`
+  - Dừng luồng quét hết hạn danh bạ an toàn.
 """
 
 import time

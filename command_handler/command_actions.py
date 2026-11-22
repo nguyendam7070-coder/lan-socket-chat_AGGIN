@@ -2,18 +2,22 @@
 Module: command_handler/command_actions.py
 Mục đích: Thực thi logic chi tiết của 7 câu lệnh điều khiển hệ thống.
 
-Quy ước Dữ liệu (System Architecture):
-- Đầu vào (Input):
-    + Tên lệnh và tham số: (cmd: str, args: list[str])
-    + Tham chiếu đến Tầng Logic (SessionManager, PeerTracker, FileTransfer).
-- Đầu ra (Output):
-    + Thực thi hành vi tương ứng:
-        * `/list`: Trích xuất danh sách peer từ PeerTracker và in ra màn hình.
-        * `/chat <name|index>`: Gọi `session_manager.start_chat_with(...)`.
-        * `/send <file>`: Kích hoạt gửi file qua `file_sender.py`.
-        * `/leave`: Thoát phiên chat hiện tại.
-        * `/status <online|away>`: Cập nhật trạng thái bản thân và phát lại broadcast.
-        * `/help`: Hiển thị hướng dẫn cú pháp 7 lệnh.
-        * `/quit`: Dừng toàn bộ luồng và thoát chương trình.
-"""
+Thư viện cần dùng (Imports):
+- `os`, `typing`
 
+Tên Hàm / Tên Lớp & Quy ước Tham số chuẩn:
+• `handle_list(tracker: Any, print_callback: Callable[[str], None]) -> None`
+  - Thực thi lệnh /list: In danh sách bạn bè online kèm STT, Tên, IP:Port và trạng thái.
+• `handle_chat(args: List[str], session_manager: Any, tracker: Any, print_callback: Callable[[str], None]) -> None`
+  - Thực thi lệnh /chat <tên|STT>: Mở phiên trò chuyện với người được chỉ định.
+• `handle_send(args: List[str], session_manager: Any, file_sender_callback: Callable, print_callback: Callable[[str], None]) -> None`
+  - Thực thi lệnh /send <file>: Kích hoạt gửi file tới đối tác đang chat qua file_sender.py.
+• `handle_leave(session_manager: Any, print_callback: Callable[[str], None]) -> None`
+  - Thực thi lệnh /leave: Rời khỏi phiên chat hiện tại về sảnh chờ.
+• `handle_status(args: List[str], change_status_callback: Callable, print_callback: Callable[[str], None]) -> None`
+  - Thực thi lệnh /status <online|away>: Cập nhật trạng thái bản thân và phát lại broadcast.
+• `handle_help(print_callback: Callable[[str], None]) -> None`
+  - Thực thi lệnh /help: Hiển thị hướng dẫn cú pháp 7 lệnh chuẩn.
+• `handle_quit(quit_callback: Callable, print_callback: Callable[[str], None]) -> None`
+  - Thực thi lệnh /quit: Dừng toàn bộ luồng và thoát chương trình an toàn.
+"""
