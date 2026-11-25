@@ -26,6 +26,7 @@ Class `MainWindow(customtkinter.CTk)`:
   - Xử lý khi đóng cửa sổ: dọn dẹp tài nguyên và tắt ứng dụng an toàn.
 """
 
+import tkinter
 from tkinter import filedialog, messagebox
 from typing import Any, Dict, List, Optional
 import customtkinter
@@ -50,10 +51,12 @@ try:
     from ui_gui.peer_list_view import PeerListView
     from ui_gui.chat_view import ChatView
     from ui_gui.progress_bar_widget import ProgressBarWidget
+    from ui_gui.icon_loader import load_icon, create_theme_dot_icon, create_empty_icon
 except ImportError:
     from .peer_list_view import PeerListView
     from .chat_view import ChatView
     from .progress_bar_widget import ProgressBarWidget
+    from .icon_loader import load_icon, create_theme_dot_icon, create_empty_icon
 
 # Tách biệt hoàn toàn ThemeManager: Chỉ nạp nội bộ, nếu không có vẫn chạy bình thường
 try:
@@ -84,12 +87,15 @@ class MainWindow(customtkinter.CTk):
         self.controller = controller
         self.current_partner_id: Optional[str] = None
         self._bg_image_ref: Any = None
+        self._is_active_status: bool = True
+        self._drawer_anim_jobs: Dict[str, Optional[str]] = {}
+        self._active_subdrawer: Optional[str] = None
 
         # Khởi tạo Theme Manager nội bộ (nếu có)
         self.theme_manager = ThemeManager() if ThemeManager is not None else None
 
         # Cấu hình cửa sổ
-        self.title(f"LAN Socket Chat - [{self.my_name}] (Cổng: {self.my_tcp_port})")
+        self.title(f"LANMESS - [{self.my_name}] (Cổng: {self.my_tcp_port})")
         self.geometry("980x640")
         self.minsize(820, 520)
 
@@ -115,56 +121,293 @@ class MainWindow(customtkinter.CTk):
         self.sidebar_frame.grid_rowconfigure(2, weight=1)
         self.sidebar_frame.grid_columnconfigure(0, weight=1)
 
-        # 1. Logo & Tiêu đề ứng dụng
+        # 1. Hàng tiêu đề ứng dụng: LANMESS bên trái + Icon Cài đặt góc phải
+        self.top_bar_frame = customtkinter.CTkFrame(self.sidebar_frame, fg_color="transparent")
+        self.top_bar_frame.grid(row=0, column=0, padx=16, pady=(16, 8), sticky="ew")
+        self.top_bar_frame.grid_columnconfigure(0, weight=1)
+
         self.app_title_label = customtkinter.CTkLabel(
-            self.sidebar_frame,
-            text="📡 LAN CHAT APP",
-            font=customtkinter.CTkFont(size=18, weight="bold")
+            self.top_bar_frame,
+            text="LANMESS",
+            font=customtkinter.CTkFont(size=20, weight="bold"),
+            anchor="w"
         )
-        self.app_title_label.grid(row=0, column=0, padx=16, pady=(16, 8), sticky="w")
+        self.app_title_label.grid(row=0, column=0, sticky="w")
+
+        self._user_icon = load_icon("user.png", (16, 16))
+        self._port_icon = load_icon("port.png", (16, 16))
+        self._green_dot_icon = load_icon("green_dot.png", (12, 12))
+        self._yellow_dot_icon = load_icon("yellow_dot.png", (12, 12))
+        self._setting_icon = load_icon("setting.png", (18, 18))
+        self._back_icon = load_icon("back.png", (18, 18))
+        self._chat_icon = load_icon("chat.png", (18, 18))
+        self._theme_icon = load_icon("theme.png", (18, 18))
+        self._theme_dot_icon = create_theme_dot_icon(10)
+        self._theme_empty_icon = create_empty_icon(10)
+
+        self.settings_btn = customtkinter.CTkButton(
+            self.top_bar_frame,
+            text="" if self._setting_icon else "⚙",
+            image=self._setting_icon,
+            width=32,
+            height=32,
+            corner_radius=8,
+            fg_color="transparent",
+            command=self.toggle_settings_panel
+        )
+        self.settings_btn.grid(row=0, column=1, sticky="e")
 
         # 2. Thẻ thông tin cá nhân
         self.user_card = customtkinter.CTkFrame(self.sidebar_frame, corner_radius=8)
         self.user_card.grid(row=1, column=0, padx=12, pady=(0, 10), sticky="ew")
 
-        user_info_text = f"👤 Tên: {self.my_name}\n🔌 Port: {self.my_tcp_port}\n🟢 Trạng thái: Trực tuyến"
-        self.user_info_label = customtkinter.CTkLabel(
+        self.user_name_label = customtkinter.CTkLabel(
             self.user_card,
-            text=user_info_text,
+            text=f" Tên: {self.my_name}",
+            image=self._user_icon,
+            compound="left",
             font=customtkinter.CTkFont(size=12),
-            justify="left",
+            fg_color="transparent",
             anchor="w"
         )
-        self.user_info_label.pack(fill="x", padx=10, pady=8)
+        self.user_name_label.pack(fill="x", padx=10, pady=(8, 2))
 
-        # 3. Khung cuộn danh sách bạn bè trực tuyến
+        self.user_port_label = customtkinter.CTkLabel(
+            self.user_card,
+            text=f" Port: {self.my_tcp_port}",
+            image=self._port_icon,
+            compound="left",
+            font=customtkinter.CTkFont(size=12),
+            fg_color="transparent",
+            anchor="w"
+        )
+        self.user_port_label.pack(fill="x", padx=10, pady=2)
+
+        self.user_status_label = customtkinter.CTkLabel(
+            self.user_card,
+            text="  Trạng thái: Trực tuyến",
+            image=self._green_dot_icon,
+            compound="left",
+            font=customtkinter.CTkFont(size=12),
+            fg_color="transparent",
+            anchor="w"
+        )
+        self.user_status_label.pack(fill="x", padx=12, pady=(2, 8))
+
+        # 3. Khung danh sách bạn bè trực tuyến (tiêu đề tô đậm + đường kẻ siêu mảnh)
+        self.peers_section = customtkinter.CTkFrame(self.sidebar_frame, fg_color="transparent")
+        self.peers_section.grid(row=2, column=0, sticky="nsew", padx=12, pady=(4, 12))
+        self.peers_section.grid_rowconfigure(2, weight=1)
+        self.peers_section.grid_columnconfigure(0, weight=1)
+
+        self.peers_header_label = customtkinter.CTkLabel(
+            self.peers_section,
+            text="Bạn bè trực tuyến",
+            font=customtkinter.CTkFont(size=13, weight="bold"),
+            fg_color="transparent",
+            anchor="w"
+        )
+        self.peers_header_label.grid(row=0, column=0, sticky="ew", padx=4, pady=(2, 4))
+
+        self.peers_divider = tkinter.Frame(
+            self.peers_section,
+            height=1,
+            bd=0,
+            highlightthickness=0,
+            bg="#f1f5f9"
+        )
+        self.peers_divider.grid(row=1, column=0, sticky="ew", pady=(0, 4))
+
         self.peer_list_view = PeerListView(
-            self.sidebar_frame,
+            self.peers_section,
             on_peer_selected=self._handle_peer_selected,
+            corner_radius=0
+        )
+        self.peer_list_view.grid(row=2, column=0, sticky="nsew")
+
+        # 4. Bảng cài đặt trượt xuống (mặc định ẩn)
+        self._build_settings_panel()
+
+    def _build_settings_panel(self) -> None:
+        """Tạo các cửa sổ cài đặt trượt từ bên trái sang đến mép khung chat."""
+        # --- 1. Cửa sổ Cài đặt chính ---
+        self.settings_drawer = customtkinter.CTkFrame(
+            self.sidebar_frame,
+            corner_radius=0,
+            width=260
+        )
+
+        self.settings_right_line = tkinter.Frame(
+            self.settings_drawer, width=1, bd=0, highlightthickness=0, bg="#f1f5f9"
+        )
+        self.settings_right_line.pack(side="right", fill="y")
+
+        settings_header = customtkinter.CTkFrame(self.settings_drawer, fg_color="transparent")
+        settings_header.pack(fill="x", padx=10, pady=(14, 8))
+
+        self.settings_back_btn = customtkinter.CTkButton(
+            settings_header,
+            text="" if self._back_icon else "←",
+            image=self._back_icon,
+            width=32,
+            height=32,
             corner_radius=8,
-            label_text="👥 Bạn bè trực tuyến"
+            fg_color="transparent",
+            command=self._close_settings_drawer
         )
-        self.peer_list_view.grid(row=2, column=0, sticky="nsew", padx=12, pady=4)
+        self.settings_back_btn.pack(side="left", padx=(0, 6))
 
-        # 4. Cụm nút điều khiển dưới chân Sidebar (Rời chat & Cài đặt)
-        self.bottom_btn_frame = customtkinter.CTkFrame(self.sidebar_frame, fg_color="transparent")
-        self.bottom_btn_frame.grid(row=3, column=0, padx=12, pady=(8, 16), sticky="ew")
-        self.bottom_btn_frame.grid_columnconfigure(0, weight=1)
-        self.bottom_btn_frame.grid_columnconfigure(1, weight=1)
-
-        self.leave_btn = customtkinter.CTkButton(
-            self.bottom_btn_frame,
-            text="🚪 Rời chat",
-            command=self._handle_leave_chat
+        self.settings_title_label = customtkinter.CTkLabel(
+            settings_header,
+            text="Cài đặt",
+            font=customtkinter.CTkFont(size=17, weight="bold"),
+            fg_color="transparent",
+            anchor="w"
         )
-        self.leave_btn.grid(row=0, column=0, padx=(0, 4), sticky="ew")
+        self.settings_title_label.pack(side="left")
 
-        self.settings_btn = customtkinter.CTkButton(
-            self.bottom_btn_frame,
-            text="⚙️ Cài đặt",
-            command=self.open_settings_dialog
+        self.settings_header_divider = tkinter.Frame(
+            self.settings_drawer, height=1, bd=0, highlightthickness=0, bg="#f1f5f9"
         )
-        self.settings_btn.grid(row=0, column=1, padx=(4, 0), sticky="ew")
+        self.settings_header_divider.pack(fill="x", padx=12, pady=(0, 10))
+
+        # 2 mục: Trạng thái hoạt động (icon chat) & Chủ đề (icon theme), không nền vuông
+        self.menu_status_btn = customtkinter.CTkButton(
+            self.settings_drawer,
+            text="  Trạng thái hoạt động",
+            image=self._chat_icon,
+            compound="left",
+            anchor="w",
+            height=40,
+            corner_radius=8,
+            fg_color="transparent",
+            font=customtkinter.CTkFont(size=13),
+            command=lambda: self._open_subdrawer("status")
+        )
+        self.menu_status_btn.pack(fill="x", padx=12, pady=4)
+
+        self.menu_theme_btn = customtkinter.CTkButton(
+            self.settings_drawer,
+            text="  Chủ đề",
+            image=self._theme_icon,
+            compound="left",
+            anchor="w",
+            height=40,
+            corner_radius=8,
+            fg_color="transparent",
+            font=customtkinter.CTkFont(size=13),
+            command=lambda: self._open_subdrawer("theme")
+        )
+        self.menu_theme_btn.pack(fill="x", padx=12, pady=4)
+
+        # --- 2. Cửa sổ con: Trạng thái hoạt động ---
+        self.status_subdrawer = customtkinter.CTkFrame(
+            self.sidebar_frame,
+            corner_radius=0,
+            width=260
+        )
+
+        self.status_right_line = tkinter.Frame(
+            self.status_subdrawer, width=1, bd=0, highlightthickness=0, bg="#f1f5f9"
+        )
+        self.status_right_line.pack(side="right", fill="y")
+
+        status_header = customtkinter.CTkFrame(self.status_subdrawer, fg_color="transparent")
+        status_header.pack(fill="x", padx=10, pady=(14, 8))
+
+        self.status_back_btn = customtkinter.CTkButton(
+            status_header,
+            text="" if self._back_icon else "←",
+            image=self._back_icon,
+            width=32,
+            height=32,
+            corner_radius=8,
+            fg_color="transparent",
+            command=lambda: self._close_subdrawer("status")
+        )
+        self.status_back_btn.pack(side="left", padx=(0, 6))
+
+        self.status_title_label = customtkinter.CTkLabel(
+            status_header,
+            text="Trạng thái hoạt động",
+            font=customtkinter.CTkFont(size=15, weight="bold"),
+            fg_color="transparent",
+            anchor="w"
+        )
+        self.status_title_label.pack(side="left")
+
+        self.status_header_divider = tkinter.Frame(
+            self.status_subdrawer, height=1, bd=0, highlightthickness=0, bg="#f1f5f9"
+        )
+        self.status_header_divider.pack(fill="x", padx=12, pady=(0, 14))
+
+        self.active_status_var = customtkinter.BooleanVar(value=True)
+        self.settings_status_switch = customtkinter.CTkSwitch(
+            self.status_subdrawer,
+            text="Đang bật (Trực tuyến)",
+            variable=self.active_status_var,
+            font=customtkinter.CTkFont(size=13),
+            command=self._on_toggle_active_status
+        )
+        self.settings_status_switch.pack(fill="x", padx=18, pady=6)
+
+        # --- 3. Cửa sổ con: Chủ đề (2 dòng Đen / Trắng) ---
+        self.theme_subdrawer = customtkinter.CTkFrame(
+            self.sidebar_frame,
+            corner_radius=0,
+            width=260
+        )
+
+        self.theme_right_line = tkinter.Frame(
+            self.theme_subdrawer, width=1, bd=0, highlightthickness=0, bg="#f1f5f9"
+        )
+        self.theme_right_line.pack(side="right", fill="y")
+
+        theme_header = customtkinter.CTkFrame(self.theme_subdrawer, fg_color="transparent")
+        theme_header.pack(fill="x", padx=10, pady=(14, 8))
+
+        self.theme_back_btn = customtkinter.CTkButton(
+            theme_header,
+            text="" if self._back_icon else "←",
+            image=self._back_icon,
+            width=32,
+            height=32,
+            corner_radius=8,
+            fg_color="transparent",
+            command=lambda: self._close_subdrawer("theme")
+        )
+        self.theme_back_btn.pack(side="left", padx=(0, 6))
+
+        self.theme_title_label = customtkinter.CTkLabel(
+            theme_header,
+            text="Chủ đề",
+            font=customtkinter.CTkFont(size=16, weight="bold"),
+            fg_color="transparent",
+            anchor="w"
+        )
+        self.theme_title_label.pack(side="left")
+
+        self.theme_header_divider = tkinter.Frame(
+            self.theme_subdrawer, height=1, bd=0, highlightthickness=0, bg="#f1f5f9"
+        )
+        self.theme_header_divider.pack(fill="x", padx=12, pady=(0, 10))
+
+        self.theme_row_buttons: Dict[str, customtkinter.CTkButton] = {}
+        for t_name in ("Trắng", "Đen"):
+            btn = customtkinter.CTkButton(
+                self.theme_subdrawer,
+                text=f"  {t_name}",
+                image=self._theme_empty_icon,
+                compound="left",
+                anchor="w",
+                height=38,
+                corner_radius=8,
+                fg_color="transparent",
+                font=customtkinter.CTkFont(size=13),
+                command=lambda name=t_name: self._on_select_theme(name)
+            )
+            btn.pack(fill="x", padx=14, pady=3)
+            self.theme_row_buttons[t_name] = btn
 
     def _build_main_area(self) -> None:
         """Khởi tạo vùng chính bên phải chứa ChatView và ProgressBar."""
@@ -179,9 +422,10 @@ class MainWindow(customtkinter.CTk):
             self.right_frame,
             on_send_message=self._handle_send_message,
             on_send_file=self._handle_send_file,
+            on_leave_chat=self._handle_leave_chat,
             corner_radius=0
         )
-        self.chat_view.grid(row=0, column=0, sticky="nsew", padx=4, pady=4)
+        self.chat_view.grid(row=0, column=0, sticky="nsew", padx=0, pady=0)
 
         # Thanh tiến trình truyền file
         self.progress_bar = ProgressBarWidget(self.right_frame)
@@ -189,16 +433,22 @@ class MainWindow(customtkinter.CTk):
 
     def _handle_peer_selected(self, peer_id: str) -> None:
         """Xử lý khi người dùng click chọn đối tác trò chuyện từ danh sách."""
+        if self.current_partner_id == peer_id:
+            return
+
         self.current_partner_id = peer_id
 
-        partner_name = peer_id
+        partner_name = getattr(self, "_peer_names", {}).get(peer_id, peer_id)
+        partner_status = getattr(self, "_peer_statuses", {}).get(peer_id, "online")
         if self.controller and hasattr(self.controller, "start_chat_with"):
             res = self.controller.start_chat_with(peer_id)
             if res and hasattr(res, "name"):
                 partner_name = res.name
+            if res and hasattr(res, "status"):
+                partner_status = res.status
 
-        self.chat_view.set_partner_info(partner_name, peer_id)
-        self.show_system_notice(f"Đã bắt đầu phiên trò chuyện với {partner_name} ({peer_id}).")
+        self.chat_view.set_partner_info(partner_name, peer_id, partner_status)
+        self.show_system_notice(f"Đã bắt đầu phiên trò chuyện với {partner_name}.")
 
     def _handle_send_message(self, text: str) -> None:
         """Xử lý gửi tin nhắn văn bản khi bấm Gửi hoặc gõ Enter."""
@@ -235,116 +485,96 @@ class MainWindow(customtkinter.CTk):
         self.chat_view.clear_chat()
         self.show_system_notice("Bạn đang ở sảnh chờ. Chọn một bạn bè để bắt đầu trò chuyện.")
 
-    def open_settings_dialog(self) -> None:
-        """
-        Mở cửa sổ popup Modal Cài đặt Theme giao diện (hoàn toàn khép kín nội bộ).
-        """
-        if self.theme_manager is None:
-            messagebox.showinfo("Cài đặt", "Theme Manager hiện không khả dụng.")
-            return
+    def _animate_drawer(self, key: str, frame: customtkinter.CTkFrame, show: bool) -> None:
+        """Trượt khung cài đặt từ mép trái sang chạm sát mép viền khung chat (hoặc thu lại)."""
+        existing_job = self._drawer_anim_jobs.get(key)
+        if existing_job is not None:
+            self.after_cancel(existing_job)
+            self._drawer_anim_jobs[key] = None
 
-        dialog = customtkinter.CTkToplevel(self)
-        dialog.title("⚙️ Cài đặt Theme Giao diện")
-        dialog.geometry("420x460")
-        dialog.resizable(False, False)
-        dialog.transient(self)
-        dialog.grab_set()
+        if show:
+            cur_relx = -1.0
+            target_relx = 0.0
+            frame.place(relx=cur_relx, y=0, relwidth=1.0, relheight=1.0)
+            frame.lift()
+        else:
+            cur_relx = 0.0
+            target_relx = -1.0
 
-        title_lbl = customtkinter.CTkLabel(
-            dialog,
-            text="TÙY CHỌN THEME LOANG MÀU (GRADIENT)",
-            font=customtkinter.CTkFont(size=14, weight="bold")
-        )
-        title_lbl.pack(pady=(16, 8))
+        state = {"relx": cur_relx}
 
-        theme_frame = customtkinter.CTkFrame(dialog, corner_radius=8)
-        theme_frame.pack(fill="x", padx=16, pady=8)
-
-        lbl_choose = customtkinter.CTkLabel(theme_frame, text="Chọn Theme:", font=customtkinter.CTkFont(size=12))
-        lbl_choose.pack(anchor="w", padx=12, pady=(10, 4))
-
-        theme_names = self.theme_manager.get_available_theme_names()
-        selected_var = customtkinter.StringVar(value=self.theme_manager.current_theme_name)
-
-        preview_box = customtkinter.CTkFrame(dialog, corner_radius=8)
-        preview_box.pack(fill="x", padx=16, pady=8)
-
-        preview_lbl = customtkinter.CTkLabel(
-            preview_box,
-            text="Bản xem trước màu sắc và bong bóng chat:",
-            font=customtkinter.CTkFont(size=12, weight="bold")
-        )
-        preview_lbl.pack(anchor="w", padx=10, pady=(8, 4))
-
-        swatches_frame = customtkinter.CTkFrame(preview_box, fg_color="transparent")
-        swatches_frame.pack(fill="x", padx=10, pady=4)
-
-        swatch_labels: Dict[str, customtkinter.CTkLabel] = {}
-        items = [
-            ("Nền loang", "gradient_start"),
-            ("Nút chính", "primary_btn"),
-            ("Bong bóng Bạn", "me_bubble_bg"),
-            ("Bong bóng Bạn bè", "partner_bubble_bg")
-        ]
-        for name, key in items:
-            lbl = customtkinter.CTkLabel(swatches_frame, text=f"■ {name}", font=customtkinter.CTkFont(size=11, weight="bold"))
-            lbl.pack(side="left", expand=True)
-            swatch_labels[key] = lbl
-
-        def _update_preview(th_name: str) -> None:
-            if not self.theme_manager:
+        def _step() -> None:
+            diff = target_relx - state["relx"]
+            if abs(diff) <= 0.12:
+                if show:
+                    frame.place(relx=0.0, y=0, relwidth=1.0, relheight=1.0)
+                else:
+                    frame.place_forget()
+                self._drawer_anim_jobs[key] = None
                 return
-            th = self.theme_manager.get_theme(th_name)
-            for k, lbl in swatch_labels.items():
-                color = th.get(k, "#ffffff")
-                lbl.configure(text_color=color)
 
-        def _on_theme_changed(choice: str) -> None:
-            if self.theme_manager:
-                self.theme_manager.set_theme(choice)
-                _update_preview(choice)
+            state["relx"] += 0.12 if diff > 0 else -0.12
+            frame.place(relx=state["relx"], y=0, relwidth=1.0, relheight=1.0)
+            self._drawer_anim_jobs[key] = self.after(10, _step)
 
-        theme_option = customtkinter.CTkOptionMenu(
-            theme_frame,
-            values=theme_names,
-            variable=selected_var,
-            command=_on_theme_changed
-        )
-        theme_option.pack(fill="x", padx=12, pady=(0, 12))
+        _step()
 
-        _update_preview(self.theme_manager.current_theme_name)
+    def toggle_settings_panel(self) -> None:
+        """Mở cửa sổ Cài đặt trượt từ bên trái sang đến mép khung chat."""
+        if self.settings_drawer.winfo_ismapped():
+            self._close_settings_drawer()
+        else:
+            self._animate_drawer("main", self.settings_drawer, show=True)
 
-        def _import_theme() -> None:
-            path = filedialog.askopenfilename(
-                title="Chọn file cấu hình Theme JSON",
-                filetypes=[("JSON Files", "*.json")]
+    def _close_settings_drawer(self) -> None:
+        """Đóng cửa sổ Cài đặt (và mọi cửa sổ con nếu đang mở)."""
+        if self.status_subdrawer.winfo_ismapped():
+            self.status_subdrawer.place_forget()
+        if self.theme_subdrawer.winfo_ismapped():
+            self.theme_subdrawer.place_forget()
+        self._active_subdrawer = None
+        self._animate_drawer("main", self.settings_drawer, show=False)
+
+    def _open_subdrawer(self, name: str) -> None:
+        """Trượt cửa sổ con ('status' hoặc 'theme') đè lên cửa sổ Cài đặt cũ."""
+        self._active_subdrawer = name
+        target = self.status_subdrawer if name == "status" else self.theme_subdrawer
+        self._animate_drawer(name, target, show=True)
+
+    def _close_subdrawer(self, name: str) -> None:
+        """Trượt đóng cửa sổ con khi bấm nút Back để quay lại cửa sổ Cài đặt."""
+        target = self.status_subdrawer if name == "status" else self.theme_subdrawer
+        if self._active_subdrawer == name:
+            self._active_subdrawer = None
+        self._animate_drawer(name, target, show=False)
+
+    def _on_toggle_active_status(self) -> None:
+        """Bật/tắt trạng thái hoạt động cá nhân."""
+        self._is_active_status = bool(self.active_status_var.get())
+        if self._is_active_status:
+            self.user_status_label.configure(
+                text="  Trạng thái: Trực tuyến",
+                image=self._green_dot_icon
             )
-            if not path or not self.theme_manager:
-                return
-            new_name = self.theme_manager.import_theme_from_file(path)
-            if new_name:
-                updated_names = self.theme_manager.get_available_theme_names()
-                theme_option.configure(values=updated_names)
-                selected_var.set(new_name)
-                self.theme_manager.set_theme(new_name)
-                _update_preview(new_name)
-                messagebox.showinfo("Thành công", f"Đã nạp và kích hoạt Theme '{new_name}'!")
-            else:
-                messagebox.showerror("Lỗi", "Không thể nạp file Theme JSON. Vui lòng kiểm tra định dạng!")
+            self.settings_status_switch.configure(text="Đang bật (Trực tuyến)")
+        else:
+            self.user_status_label.configure(
+                text="  Trạng thái: Tắt hoạt động",
+                image=self._yellow_dot_icon
+            )
+            self.settings_status_switch.configure(text="Đang tắt")
 
-        btn_import = customtkinter.CTkButton(
-            dialog,
-            text="📁 Nhập file Theme JSON tùy biến...",
-            command=_import_theme
-        )
-        btn_import.pack(fill="x", padx=16, pady=8)
+        if self.controller and hasattr(self.controller, "set_status"):
+            self.controller.set_status("online" if self._is_active_status else "away")
 
-        btn_close = customtkinter.CTkButton(
-            dialog,
-            text="Đóng",
-            command=dialog.destroy
-        )
-        btn_close.pack(pady=(12, 16))
+    def _on_select_theme(self, theme_name: str) -> None:
+        """Đổi chủ đề Trắng/Đen ngay lập tức."""
+        if self.theme_manager is not None:
+            self.theme_manager.set_theme(theme_name)
+
+    def open_settings_dialog(self) -> None:
+        """Giữ tương thích ngược: mở cửa sổ cài đặt trượt."""
+        self.toggle_settings_panel()
 
     def apply_theme(self, theme: Dict[str, Any]) -> None:
         """
@@ -360,18 +590,67 @@ class MainWindow(customtkinter.CTk):
         self.configure(fg_color=window_bg)
         self.sidebar_frame.configure(fg_color=sidebar_bg)
         self.user_card.configure(fg_color=card_bg)
-        self.user_info_label.configure(text_color=text_main)
+        self.user_name_label.configure(text_color=text_main)
+        self.user_port_label.configure(text_color=text_main)
+        self.user_status_label.configure(text_color=text_main)
         self.app_title_label.configure(text_color=text_main)
 
-        self.leave_btn.configure(fg_color=sec_btn, hover_color=sec_hover, text_color=text_main)
-        self.settings_btn.configure(fg_color=sec_btn, hover_color=sec_hover, text_color=text_main)
+        textbox_bg = theme.get("textbox_bg", "#f1f5f9")
+        current_theme_name = theme.get("name", "Trắng")
 
+        self.settings_btn.configure(hover_color=sec_btn, text_color=text_main)
+
+        for drawer in (self.settings_drawer, self.status_subdrawer, self.theme_subdrawer):
+            drawer.configure(fg_color=sidebar_bg)
+        for line in (
+            self.settings_right_line,
+            self.settings_header_divider,
+            self.status_right_line,
+            self.status_header_divider,
+            self.theme_right_line,
+            self.theme_header_divider,
+        ):
+            line.configure(bg=textbox_bg)
+
+        for btn in (
+            self.settings_back_btn,
+            self.status_back_btn,
+            self.theme_back_btn,
+            self.menu_status_btn,
+            self.menu_theme_btn,
+        ):
+            btn.configure(hover_color=sec_btn, text_color=text_main)
+
+        for lbl in (
+            self.settings_title_label,
+            self.status_title_label,
+            self.theme_title_label,
+        ):
+            lbl.configure(text_color=text_main)
+
+        self.settings_status_switch.configure(text_color=text_main)
+
+        for t_name, row_btn in self.theme_row_buttons.items():
+            is_selected = (t_name == current_theme_name)
+            row_btn.configure(
+                text=f"  {t_name}",
+                image=self._theme_dot_icon if is_selected else self._theme_empty_icon,
+                compound="left",
+                text_color=text_main,
+                hover_color=sec_btn,
+                font=customtkinter.CTkFont(size=13, weight="bold" if is_selected else "normal")
+            )
+
+        self.peers_header_label.configure(text_color=text_main)
+        self.peers_divider.configure(bg=theme.get("textbox_bg", "#f1f5f9"))
         self.peer_list_view.apply_theme(theme)
         self.chat_view.apply_theme(theme)
         self.progress_bar.apply_theme(theme)
 
     def update_peer_list(self, peers: List[Peer], unread_counts: Dict[str, int]) -> None:
         """Hàm thread-safe cập nhật danh sách bạn bè: `self.after(0, ...)`."""
+        self._peer_names = {f"{p.ip}:{p.tcp_port}": p.name for p in peers}
+        self._peer_statuses = {f"{p.ip}:{p.tcp_port}": (p.status or "online") for p in peers}
         self.after(0, lambda: self.peer_list_view.render_peers(peers, unread_counts, self.current_partner_id))
 
     def append_chat_message(self, sender_name: str, text: str, is_me: bool) -> None:
@@ -402,3 +681,18 @@ class MainWindow(customtkinter.CTk):
                 self.controller.stop()
 
         self.destroy()
+
+
+if __name__ == "__main__":
+    mock_peers = [
+        Peer(name="Alice", ip="192.168.1.10", tcp_port=5001, status="online"),
+        Peer(name="Bob", ip="192.168.1.11", tcp_port=5002, status="online"),
+    ]
+    app = MainWindow(my_name="TestUser", my_tcp_port=5000, controller=None)
+    app.update_peer_list(mock_peers, {"Alice": 2})
+    app.append_chat_message("Alice", "Xin chào! Đây là tin nhắn mẫu.", is_me=False)
+    app.append_chat_message("Alice", "Tin nhắn thứ 2 liên tiếp từ Alice.", is_me=False)
+    app.append_chat_message("TestUser", "Chào Alice, giao diện chạy ổn rồi!", is_me=True)
+    app.update_file_progress("send", "demo.txt", 1024 * 500, 65, False)
+    app.mainloop()
+

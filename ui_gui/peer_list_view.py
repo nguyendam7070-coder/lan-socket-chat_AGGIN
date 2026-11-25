@@ -22,6 +22,11 @@ from typing import Any, Callable, Dict, List, Optional
 import customtkinter
 
 try:
+    from ui_gui.icon_loader import create_avatar_with_status
+except ImportError:
+    from .icon_loader import create_avatar_with_status
+
+try:
     from core_common.models import Peer
 except ImportError:
     try:
@@ -67,10 +72,22 @@ class PeerListView(customtkinter.CTkScrollableFrame):
 
         self.on_peer_selected = on_peer_selected
         self.current_partner_id: Optional[str] = None
-        self.peer_buttons: Dict[str, customtkinter.CTkButton] = {}
+        self.peer_buttons: Dict[str, Any] = {}
+        self._peer_items: Dict[str, Dict[str, Any]] = {}
         self._current_theme: Optional[Dict[str, Any]] = None
 
         self.grid_columnconfigure(0, weight=1)
+
+    def _get_peer_colors(self, is_active: bool) -> tuple:
+        if self._current_theme:
+            btn_fg = self._current_theme.get("active_peer", "#dbeafe") if is_active else "transparent"
+            hover_color = self._current_theme.get("active_peer_hover", "#bfdbfe") if is_active else self._current_theme.get("normal_peer_hover", "#e2e8f0")
+            text_color = self._current_theme.get("text_main", "#0f172a")
+        else:
+            btn_fg = ("#1f538d", "#2471a3") if is_active else "transparent"
+            hover_color = ("#14375e", "#1b4f72") if is_active else ("gray85", "gray25")
+            text_color = "#0f172a"
+        return btn_fg, hover_color, text_color
 
     def render_peers(
         self,
@@ -81,7 +98,7 @@ class PeerListView(customtkinter.CTkScrollableFrame):
         """
         Vẽ lại các nút bấm tương ứng với từng bạn bè:
         - Tên và IP:Port.
-        - Chấm trạng thái: 🟢 online, 🟡 away.
+        - Chấm trạng thái: online (xanh), away (vàng).
         - Chuông thông báo tin chưa đọc: 🔔(N).
         """
         if current_partner_id is not None:
@@ -91,6 +108,7 @@ class PeerListView(customtkinter.CTkScrollableFrame):
         for widget in self.winfo_children():
             widget.destroy()
         self.peer_buttons.clear()
+        self._peer_items.clear()
 
         muted_color = "gray60"
         if self._current_theme:
@@ -106,42 +124,81 @@ class PeerListView(customtkinter.CTkScrollableFrame):
             empty_label.pack(pady=20, padx=10)
             return
 
-        for index, peer in enumerate(peers):
+        for peer in peers:
             pid = peer.peer_id
             is_active = (pid == self.current_partner_id)
 
             status_lower = peer.status.lower() if peer.status else "online"
-            status_dot = "🟢" if status_lower == "online" else "🟡"
 
             unread = unread_counts.get(pid, 0)
             unread_tag = f"  🔔({unread})" if unread > 0 else ""
 
-            button_text = f"{status_dot} {peer.name} [{status_lower}]\n   {pid}{unread_tag}"
+            status_text = "" if status_lower == "online" else f" [{status_lower}]"
+            info_text = f"{peer.name}{status_text}\n{pid}{unread_tag}"
 
-            # Lấy màu sắc từ theme hiện tại nếu có
-            if self._current_theme:
-                btn_fg = self._current_theme.get("active_peer", "#1f538d") if is_active else self._current_theme.get("normal_peer", "#383838")
-                hover_color = self._current_theme.get("active_peer_hover", "#14375e") if is_active else self._current_theme.get("normal_peer_hover", "#454545")
-                text_color = self._current_theme.get("text_main", "#ffffff")
-            else:
-                btn_fg = ("#1f538d", "#2471a3") if is_active else ("gray85", "gray25")
-                hover_color = ("#14375e", "#1b4f72") if is_active else ("gray75", "gray35")
-                text_color = "#ffffff"
+            btn_fg, _, text_color = self._get_peer_colors(is_active)
 
-            btn = customtkinter.CTkButton(
+            card = customtkinter.CTkFrame(
                 self,
-                text=button_text,
+                fg_color=btn_fg,
+                corner_radius=8,
+                height=56,
+                cursor="hand2"
+            )
+            card.pack(fill="x", padx=4, pady=6)
+            card.pack_propagate(False)
+
+            avatar_img = create_avatar_with_status(
+                name=peer.name,
+                status=status_lower,
+                size=38,
+                dot_size=12,
+            )
+            avatar_label = customtkinter.CTkLabel(
+                card,
+                text="",
+                image=avatar_img,
+                fg_color="transparent",
+                cursor="hand2"
+            )
+            avatar_label.pack(side="left", padx=(10, 10))
+
+            info_label = customtkinter.CTkLabel(
+                card,
+                text=info_text,
                 text_color=text_color,
                 anchor="w",
+                justify="left",
                 font=customtkinter.CTkFont(size=12, weight="bold" if is_active else "normal"),
-                fg_color=btn_fg,
-                hover_color=hover_color,
-                height=48,
-                corner_radius=6,
-                command=lambda p_id=pid: self._on_peer_click(p_id)
+                fg_color="transparent",
+                cursor="hand2"
             )
-            btn.pack(fill="x", padx=4, pady=3)
-            self.peer_buttons[pid] = btn
+            info_label.pack(side="left", fill="both", expand=True, padx=(0, 8), pady=4)
+
+            def _on_enter(_e: Any, p_id: str = pid) -> None:
+                item = self._peer_items.get(p_id)
+                if item:
+                    _, hover_c, _ = self._get_peer_colors(p_id == self.current_partner_id)
+                    item["card"].configure(fg_color=hover_c)
+
+            def _on_leave(_e: Any, p_id: str = pid) -> None:
+                item = self._peer_items.get(p_id)
+                if item:
+                    fg_c, _, _ = self._get_peer_colors(p_id == self.current_partner_id)
+                    item["card"].configure(fg_color=fg_c)
+
+            for w in (card, avatar_label, info_label):
+                w.bind("<Button-1>", lambda _e, p_id=pid: self._on_peer_click(p_id))
+                w.bind("<Enter>", _on_enter)
+                w.bind("<Leave>", _on_leave)
+
+            self.peer_buttons[pid] = card
+            self._peer_items[pid] = {
+                "card": card,
+                "avatar_label": avatar_label,
+                "avatar_img": avatar_img,
+                "info_label": info_label,
+            }
 
     def highlight_peer(self, peer_id: str) -> None:
         """
@@ -149,52 +206,27 @@ class PeerListView(customtkinter.CTkScrollableFrame):
         """
         self.current_partner_id = peer_id
 
-        if self._current_theme:
-            active_fg = self._current_theme.get("active_peer", "#1f538d")
-            active_hover = self._current_theme.get("active_peer_hover", "#14375e")
-            normal_fg = self._current_theme.get("normal_peer", "#383838")
-            normal_hover = self._current_theme.get("normal_peer_hover", "#454545")
-        else:
-            active_fg = ("#1f538d", "#2471a3")
-            active_hover = ("#14375e", "#1b4f72")
-            normal_fg = ("gray85", "gray25")
-            normal_hover = ("gray75", "gray35")
-
-        for pid, btn in self.peer_buttons.items():
-            if pid == peer_id:
-                btn.configure(
-                    fg_color=active_fg,
-                    hover_color=active_hover,
-                    font=customtkinter.CTkFont(size=12, weight="bold")
-                )
-            else:
-                btn.configure(
-                    fg_color=normal_fg,
-                    hover_color=normal_hover,
-                    font=customtkinter.CTkFont(size=12, weight="normal")
-                )
+        for pid, item in self._peer_items.items():
+            is_active = (pid == peer_id)
+            fg_c, _, text_c = self._get_peer_colors(is_active)
+            item["card"].configure(fg_color=fg_c)
+            item["info_label"].configure(
+                text_color=text_c,
+                font=customtkinter.CTkFont(size=12, weight="bold" if is_active else "normal")
+            )
 
     def apply_theme(self, theme: Dict[str, Any]) -> None:
         """
         Cập nhật toàn bộ màu sắc của danh sách bạn bè theo bảng màu Theme.
         """
         self._current_theme = theme
-        card_bg = theme.get("sidebar_bg", "#2b2b2b")
-        self.configure(fg_color=theme.get("textbox_bg", "#1f1f1f"))
+        self.configure(fg_color=theme.get("sidebar_bg", "#ffffff"))
 
-        active_fg = theme.get("active_peer", "#1f538d")
-        active_hover = theme.get("active_peer_hover", "#14375e")
-        normal_fg = theme.get("normal_peer", "#383838")
-        normal_hover = theme.get("normal_peer_hover", "#454545")
-        text_color = theme.get("text_main", "#ffffff")
-
-        for pid, btn in self.peer_buttons.items():
+        for pid, item in self._peer_items.items():
             is_active = (pid == self.current_partner_id)
-            btn.configure(
-                fg_color=active_fg if is_active else normal_fg,
-                hover_color=active_hover if is_active else normal_hover,
-                text_color=text_color
-            )
+            fg_c, _, text_c = self._get_peer_colors(is_active)
+            item["card"].configure(fg_color=fg_c)
+            item["info_label"].configure(text_color=text_c)
 
     def _on_peer_click(self, peer_id: str) -> None:
         """Xử lý sự kiện khi người dùng click vào một bạn bè trong danh sách."""
