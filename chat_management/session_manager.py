@@ -1,24 +1,26 @@
 """
 Module: chat_management/session_manager.py
 Mục đích: Điều phối trạng thái phiên chat (đang mở chat với ai, chuyển đổi đối tác).
-Phụ trách: Thành viên B (Mạnh)
 
-Quy ước Dữ liệu (System Architecture):
-- Đầu vào (Input):
-    + Yêu cầu từ Tầng Lệnh / UI:
-        * Mở chat: `start_chat_with(target_name_or_index: str)`
-        * Rời chat: `leave_current_chat()`
-        * Gửi tin: `send_chat_message(text: str)`
-    + Tín hiệu từ Tầng Mạng:
-        * Nhận tin nhắn TCP: `on_message_received(sender_peer_id, sender_name, text)`
-        * Mất kết nối TCP: `handle_peer_disconnected(peer_id)`
-- Đầu ra (Output):
-    + Quản lý đối tác hiện tại: `current_partner: Peer | None`
-    + Kích hoạt các callback UI:
-        * `on_partner_changed(partner: Optional[Peer], history: List[ChatMessage])`
-        * `on_chat_message(msg: ChatMessage)`
-        * `on_unread_notification(sender_name: str, peer_id: str, count: int, preview_text: str)`
-        * `on_system_notice(msg: str)`
+Thư viện cần dùng (Imports):
+- `socket`, `threading`, `logging`, `typing`, `core_common.models`, `network_framing.protocol_packer`
+
+Tên Hàm / Tên Lớp & Quy ước Tham số chuẩn:
+Class `SessionManager`:
+• `set_current_partner(partner: Optional[Peer]) -> None`
+  - Thiết lập đối tác đang mở chat hiện tại, kích hoạt callback on_partner_changed.
+• `get_current_partner() -> Optional[Peer]`
+  - Lấy thông tin đối tác chat hiện tại.
+• `start_chat_with(target_identifier: str, online_peers: List[Peer]) -> Optional[Peer]`
+  - Mở chat với bạn bè theo tên, STT danh sách hoặc peer_id.
+• `leave_current_chat() -> Optional[Peer]`
+  - Rời khỏi phiên chat hiện tại và quay về sảnh chờ.
+• `send_chat_message(sock: Optional[socket.socket], text: str) -> Optional[ChatMessage]`
+  - Đóng gói tin nhắn văn bản, gửi qua socket và trả về ChatMessage để lưu lịch sử.
+• `handle_incoming_message(peer_id: str, sender_name: str, text: str) -> ChatMessage`
+  - Tiếp nhận tin nhắn gửi tới từ luồng TCP, đóng gói thành ChatMessage.
+• `handle_peer_disconnected(peer_id: str) -> None`
+  - Xử lý khi đối tác hiện tại bị ngắt kết nối hoặc gửi BYE.
 """
 
 import sys

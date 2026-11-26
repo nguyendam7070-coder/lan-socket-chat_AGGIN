@@ -1,16 +1,20 @@
 """
 Module: mock_testing/mock_controller.py
 Mục đích: Giả lập bộ điều khiển logic với 3 người bạn ảo (Minh, Lan, Huy) để test UI mà không cần mạng LAN.
-Phụ trách: Thành viên B (Mạnh)
 
-Quy ước Dữ liệu (System Architecture):
-- Đầu vào (Input):
-    + Các callback giao diện người dùng (on_partner_changed, on_chat_message, on_unread_notification, on_peers_updated, on_progress)
-    + Yêu cầu gửi tin nhắn, gửi file hoặc chuyển phòng từ UI.
-- Đầu ra (Output):
-    + Cung cấp danh sách bạn bè ảo với trạng thái `online`, `away`.
-    + Tự động tạo phản hồi tin nhắn giả lập sau 1–1.5 giây.
-    + Giả lập luồng truyền file tăng dần từ 0% đến 100%.
+Thư viện cần dùng (Imports):
+- `time`, `threading`, `logging`, `typing`, `core_common.models`
+
+Tên Hàm / Tên Lớp & Quy ước Tham số chuẩn:
+Class `MockController`:
+• `get_online_peers_list() -> List[Peer]`
+  - Cung cấp danh sách 3 bạn ảo (Minh, Lan, Huy) với trạng thái online, away.
+• `start_chat_with(target_name_or_index: str) -> Optional[Peer]`
+  - Giả lập chọn đối tác trò chuyện.
+• `send_chat_message(text: str) -> None`
+  - Tự động tạo phản hồi tin nhắn giả sau 1–2 giây để kiểm tra hiển thị UI.
+• `simulate_file_transfer(filename: str) -> threading.Thread`
+  - Giả lập tiến trình gửi/nhận file 0% ... 100% để kiểm thử thanh tiến trình.
 """
 
 import sys

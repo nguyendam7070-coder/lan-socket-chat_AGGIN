@@ -1,19 +1,16 @@
 """
 Module: file_transfer/file_receiver.py
 Mục đích: Nhận luồng byte file từ socket, lưu vào file tạm .part và đổi tên khi hoàn tất.
-Phụ trách: Thành viên B (Mạnh)
 
-Quy ước Dữ liệu (System Architecture):
-- Đầu vào (Input):
-    + Thông tin file từ header: (filename: str, total_size: int)
-    + Socket kết nối nhận: (sock: socket.socket)
-    + Thư mục lưu: (downloads/ từ `core_common/constants.py`)
-- Đầu ra (Output):
-    + Ghi dữ liệu vào file tạm: `downloads/<filename>.part`.
-    + Báo tiến độ nhận:
-        * progress_callback(direction="rx", filename=..., total_bytes=..., current_bytes=..., pct=int, done=bool)
-    + Khi thành công: Đổi tên thành file chính thức `downloads/<filename>`.
-    + Khi đứt mạng/lỗi: Tự động xóa file `.part` dở dang để bảo vệ ổ cứng (Mục 5.3 & Milestone 4.2).
+Thư viện cần dùng (Imports):
+- `os`, `socket`, `logging`, `typing`, `core_common.constants`, `network_framing.socket_reader`
+
+Tên Hàm / Tên Lớp & Quy ước Tham số chuẩn:
+• `receive_file_stream(sock: socket.socket, filename: str, total_size: int, save_dir: str = "downloads", progress_callback: Optional[Callable] = None) -> Optional[str]`
+  - Nhận luồng byte từ socket theo từng khối 64KB, ghi vào downloads/<filename>.part và đổi tên thành downloads/<filename> khi xong 100%.
+  - Báo tiến độ nhận: progress_callback(direction="rx", filename, total_bytes, pct, done).
+• `cleanup_partial_file(partial_filepath: str) -> None`
+  - Tự động xóa file .part dở dang khi bị đứt mạng hoặc gặp lỗi ghi đĩa.
 """
 
 import sys
