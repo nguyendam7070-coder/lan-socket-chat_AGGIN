@@ -17,7 +17,10 @@ import socket
 import logging
 from typing import Optional
 
-from network_framing.protocol_packer import pack_peer_handshake
+try:
+    from network_framing.protocol_packer import pack_peer_handshake
+except ImportError:
+    pack_peer_handshake = None
 
 def connect_to_peer(
         target_ip: str,
@@ -29,7 +32,7 @@ def connect_to_peer(
         sock.settimeout(timeout)
         sock.connect((target_ip, target_port))
 
-        sock.gettimeout(None)
+        sock.settimeout(None)
         return sock
 
 
@@ -39,6 +42,6 @@ def connect_to_peer(
             -Connection Refused: Lỗi từ chối kết nối
             -Os: Lỗi hệ điều hành
         '''
-    except (socket, timeout, ConnectionRefusedError, OSError) as e:
+    except (socket.timeout, ConnectionRefusedError, OSError) as e:
         return None
     

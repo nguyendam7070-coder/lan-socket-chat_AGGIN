@@ -35,14 +35,15 @@ def handle_list(
 
   lines = [
     "========== DANH SÁCH BẠN BÈ ĐANG ONLINE ==========",
-    f"{'STT': < 5}{'Tên': < 15}{'Địa chỉ IP': < 18}{'Port TCP': < 10}{'Trạng thái'}"
+    f"{'STT':<5}{'Tên':<15}{'Địa chỉ IP':<18}{'Port TCP':<10}{'Trạng thái'}"
   ]
 
-  for idx, peer in enumerate(peers,start = 1):
+  for idx, peer in enumerate(peers, start=1):
     status_icon = "🟢" if peer.status.lower() == "online" else "🟡"
     lines.append(f"{idx:<5}{peer.name:<15}{peer.ip:<18}{peer.tcp_port:<10}{status_icon}")
-    lines.append("💡 Gõ '/chat <STT hoặc Tên>' để bắt đầu trò chuyện.")
-    print_callback("\n".join(lines))
+
+  lines.append("💡 Gõ '/chat <STT hoặc Tên>' để bắt đầu trò chuyện.")
+  print_callback("\n".join(lines))
 
 
 
@@ -54,15 +55,16 @@ def handle_chat(
 ) -> None:
   if not args:
     print_callback("[Lỗi] Thiếu tham số \nCú pháp: /chat <STT hoặc Tên>")
+    return
 
-    target_identifier = " ".join(args).strip()
-    online_peers = tracker.get_online_peers() if hasattr(tracker, "get_online_peers") else []
+  target_identifier = " ".join(args).strip()
+  online_peers = tracker.get_online_peers() if hasattr(tracker, "get_online_peers") else []
 
-    target_peer = session_manager.start_chat_with(target_identifier, online_peers)
-    if target_peer:
-        print_callback(f"[Hệ thống] Đã mở cuộc trò chuyện với {target_peer.name} ({target_peer.ip}:{target_peer.tcp_port}).")
-    else:
-        print_callback(f"Không tìm thấy bạn bè nào khớp. Hãy gõ /list để xem danh sách.")
+  target_peer = session_manager.start_chat_with(target_identifier, online_peers)
+  if target_peer:
+    print_callback(f"[Hệ thống] Đã mở cuộc trò chuyện với {target_peer.name} ({target_peer.ip}:{target_peer.tcp_port}).")
+  else:
+    print_callback(f"Không tìm thấy bạn bè nào khớp. Hãy gõ /list để xem danh sách.")
 
 
 
@@ -83,7 +85,7 @@ def handle_send(
       print_callback("[Lỗi] Chưa có người nhận!")
       return
 
-  filepath = "".join(args).strip().strip('"').strp("'")
+  filepath = " ".join(args).strip().strip('"').strip("'")
 
   if not os.path.isfile(filepath):
       print_callback(f"[Lỗi] Tệp tin không tồn tại!")
@@ -123,12 +125,14 @@ def handle_status(
     print_callback("[Lỗi] Thiếu trạng thái! \nCú pháp: /status <online|away>")
     return
 
-  new_status = args[0].strip().lower
+  new_status = args[0].strip().lower()
   if new_status not in ("online", "away"):
-     new_status = "away"
-     return
+    print_callback("[Lỗi] Trạng thái không hợp lệ! Chỉ chấp nhận 'online' hoặc 'away'.")
+    return
 
+  change_status_callback(new_status)
   icon = "🟢" if new_status == "online" else "🟡"
+  print_callback(f"[Hệ thống] Đã cập nhật trạng thái thành: {icon} {new_status}")
 
 
 def handle_help(

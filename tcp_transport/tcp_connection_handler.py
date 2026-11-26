@@ -21,7 +21,11 @@ import logging
 
 from typing import Callable, Dict, Any, Optional
 
-from network_framing.socket_reader import recv_exact, recv_until_pipe
+try:
+    from network_framing.socket_reader import recv_exact, recv_until_pipe
+except ImportError:
+    recv_exact = None
+    recv_until_pipe = None
 
 
 logger = logging.getLogger("TCPConnectionHandler")

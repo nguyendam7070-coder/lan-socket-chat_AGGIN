@@ -88,7 +88,10 @@ class ProgressBarWidget(customtkinter.CTkFrame):
             self._auto_hide_id = None
 
         if not self._is_active:
-            self.pack(fill="x", padx=8, pady=4)
+            if self.winfo_manager() == "grid" or (self.master and self.master.grid_slaves()):
+                self.grid()
+            else:
+                self.pack(fill="x", padx=8, pady=4)
             self._is_active = True
 
         pct_clamped = max(0, min(100, pct))
@@ -121,7 +124,10 @@ class ProgressBarWidget(customtkinter.CTkFrame):
         self.progress_bar.set(0.0)
         self.label.configure(text="")
         if self._is_active:
-            self.pack_forget()
+            if self.winfo_manager() == "grid":
+                self.grid_remove()
+            else:
+                self.pack_forget()
             self._is_active = False
         self._auto_hide_id = None
 

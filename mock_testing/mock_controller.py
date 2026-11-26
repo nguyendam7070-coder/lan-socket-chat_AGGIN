@@ -96,6 +96,18 @@ class MockController:
         self.peer_tracker.add_or_update_peer("Lan", "127.0.0.1", 5003, "away")
         self.peer_tracker.add_or_update_peer("Huy", "127.0.0.1", 5004, "online")
 
+        # Luồng ngầm làm mới last_seen mỗi 3s để 3 bạn ảo không bị timeout sau 10s
+        def keep_alive_loop():
+            while self._running:
+                time.sleep(3.0)
+                if not self._running:
+                    break
+                self.peer_tracker.add_or_update_peer("Minh", "127.0.0.1", 5002, "online")
+                self.peer_tracker.add_or_update_peer("Lan", "127.0.0.1", 5003, "away")
+                self.peer_tracker.add_or_update_peer("Huy", "127.0.0.1", 5004, "online")
+
+        threading.Thread(target=keep_alive_loop, name="MockKeepAliveThread", daemon=True).start()
+
     def stop(self) -> None:
         """Dừng chế độ giả lập."""
         self._running = False

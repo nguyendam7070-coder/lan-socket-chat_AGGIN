@@ -35,7 +35,7 @@ def get_all_local_ips() ->List[str]:
         s.connect(("8.8.8.8",80))
         primary_ip = s.getsockname()[0]
         ips.add(primary_ip)
-        s.close
+        s.close()
     except Exception:
         pass
 
@@ -54,5 +54,5 @@ def format_file_size(size_in_bytes: int) -> str:
     elif size_in_bytes < 1024 * 1024:
         return f"{size_in_bytes/1024:.1f} KB"
     else:
-        return f"{size_in_bytes/1024 * 1024:.1f} MB"
+        return f"{size_in_bytes / (1024 * 1024):.1f} MB"
 

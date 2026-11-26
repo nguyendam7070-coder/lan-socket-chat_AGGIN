@@ -45,26 +45,17 @@ class Peer:
         # Thời điểm nhìn thấy gói tin lần cuối (timestamp giây)
         self.last_seen: float = last_seen if last_seen is not None else time.time()
 
+    #Định danh duy nhất của Peer trên toàn mạng LAN, ghép bằng cụm IP:TCP_Port.
     @property
-
-#Định danh duy nhất của Peer trên toàn mạng LAN, ghép bằng cụm IP:TCP_Port.
-
     def peer_id(self) -> str:
-
         return f"{self.ip}:{self.tcp_port}"
-    
-        #Kiểm tra xem Peer này đã im lặng quá thời gian timeout chưa.
-    def is_expired(self, timeout: float = PEER_TIMEOUT) -> bool:
 
+    #Kiểm tra xem Peer này đã im lặng quá thời gian timeout chưa.
+    def is_expired(self, timeout: float = PEER_TIMEOUT) -> bool:
         return (time.time() - self.last_seen) > timeout
 
-
-
-
-        #Cập nhật lại thông tin trạng thái và làm mới thời gian nhìn thấy lần cuối.
-
+    #Cập nhật lại thông tin trạng thái và làm mới thời gian nhìn thấy lần cuối.
     def touch(self, name: str, status: str) -> None:
-
         self.name = name
         self.status = status
         self.last_seen = time.time()

@@ -167,7 +167,7 @@ class ThemeManager:
                 theme_name = os.path.splitext(os.path.basename(file_path))[0]
                 theme_data["name"] = theme_name
 
-            base = dict(PRESET_THEMES["Dark Blue"])
+            base = dict(PRESET_THEMES["Đen"])
             base.update(theme_data)
             self.themes[theme_name] = base
             self.save_settings()
