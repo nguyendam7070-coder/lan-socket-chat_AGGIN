@@ -40,20 +40,29 @@ def parse_next_frame(sock: socket.socket) -> Optional[Tuple[str, Any]]:
         port_str = recv_until_pipe(sock)
         if name is None or port_str is None:
             return None
-        return ("PEER", (name, int(port_str)))
+        try:
+            return ("PEER", (name, int(port_str)))
+        except ValueError:
+            return None
 
     if frame_type == "MSG":
         length_str = recv_until_pipe(sock)
         if length_str is None:
             return None
-        return ("MSG", int(length_str))
+        try:
+            return ("MSG", int(length_str))
+        except ValueError:
+            return None
 
     if frame_type == "FILE":
         filename = recv_until_pipe(sock)
         size_str = recv_until_pipe(sock)
         if filename is None or size_str is None:
             return None
-        return ("FILE", (filename, int(size_str)))
+        try:
+            return ("FILE", (filename, int(size_str)))
+        except ValueError:
+            return None
 
     if frame_type == "BYE":
         return ("BYE", None)

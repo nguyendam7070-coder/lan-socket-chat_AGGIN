@@ -17,6 +17,7 @@ Tên Hàm / Tên Lớp & Quy ước Tham số chuẩn:
 """
 
 import sys
+import os
 import argparse
 import logging
 import signal
@@ -139,14 +140,26 @@ class _AppController:
         if not partner:
             self._emit_notice("[Lỗi] Chưa chọn đối tác để gửi file.")
             return
+        if not os.path.isfile(filepath):
+            self._emit_notice(f"[Lỗi] Không tìm thấy tệp tin: {filepath}")
+            return
+
+        from ui_gui.media_helper import detect_media_type
         from file_transfer.file_sender import send_file_async
+
+        file_size = os.path.getsize(filepath)
+        media_type = detect_media_type(filepath)
+        if self._session and hasattr(self._session, "add_outgoing_file"):
+            self._session.add_outgoing_file(filepath, file_size=file_size, msg_type=media_type)
+
         send_file_async(
             filepath=filepath,
             target_ip=partner.ip,
             target_port=partner.tcp_port,
             progress_callback=self.on_file_progress,
-            on_success=lambda name, size: self._emit_notice(f"[Hệ thống] Đã gửi xong file '{name}' ({size} bytes)."),
             on_error=lambda name, err: self._emit_notice(f"[Lỗi] Gửi file '{name}' thất bại: {err}"),
+            sender_name=self.my_name,
+            sender_tcp_port=self.my_port,
         )
 
     def handle_list(self) -> None:
@@ -400,6 +413,12 @@ def main() -> None:
                         session.on_message_received(peer_id, peer_name, raw.decode("utf-8", errors="replace"))
                     elif frame_type == "FILE":
                         filename, total_size = payload
+                        if peer_name == client_ip:
+                            for p in tracker.get_online_peers():
+                                if p.ip == client_ip:
+                                    peer_id = p.peer_id
+                                    peer_name = p.name
+                                    break
                         try:
                             saved = file_receiver.receive_file(
                                 client_sock,
@@ -407,7 +426,15 @@ def main() -> None:
                                 total_size,
                                 progress_callback=controller.on_file_progress,
                             )
-                            controller._emit_notice(f"[Hệ thống] Đã nhận file '{filename}' -> {saved}")
+                            from ui_gui.media_helper import detect_media_type
+                            media_type = detect_media_type(saved)
+                            session.on_file_received(
+                                sender_peer_id=peer_id,
+                                sender_name=peer_name,
+                                file_path=saved,
+                                file_size=total_size,
+                                msg_type=media_type,
+                            )
                         except Exception as exc:
                             controller._emit_notice(f"[Lỗi] Nhận file '{filename}' thất bại: {exc}")
                         break
@@ -441,7 +468,14 @@ def main() -> None:
             controller.register_ui_callbacks(
                 on_notice=app.show_system_notice,
                 on_peers_updated=lambda peers: app.update_peer_list(peers, controller.get_unread_counts()),
-                on_chat_obj=lambda msg: None if msg.is_me else app.append_chat_message(msg.sender_name, msg.text, False),
+                on_chat_obj=lambda msg: None if (msg.is_me and getattr(msg, "msg_type", "text") == "text") else app.append_chat_message(
+                    msg.sender_name,
+                    msg.text,
+                    msg.is_me,
+                    msg_type=getattr(msg, "msg_type", "text"),
+                    file_path=getattr(msg, "file_path", None),
+                    file_size=getattr(msg, "file_size", 0),
+                ),
                 on_file_progress=app.update_file_progress,
             )
 

@@ -42,6 +42,8 @@ class FileSenderThread(threading.Thread):
         progress_callback: Optional[Callable] = None,
         on_success: Optional[Callable[[str, int], None]] = None,
         on_error: Optional[Callable[[str, str], None]] = None,
+        sender_name: Optional[str] = None,
+        sender_tcp_port: Optional[int] = None,
     ) -> None:
         super().__init__(daemon=True, name=f"FileSender-{os.path.basename(filepath)}")
         self.filepath = filepath
@@ -50,6 +52,8 @@ class FileSenderThread(threading.Thread):
         self.progress_callback = progress_callback
         self.on_success = on_success
         self.on_error = on_error
+        self.sender_name = sender_name
+        self.sender_tcp_port = sender_tcp_port
 
     def run(self) -> None:
         filename = os.path.basename(self.filepath)
@@ -70,10 +74,13 @@ class FileSenderThread(threading.Thread):
             sock.settimeout(5.0)  # Timeout kết nối 5 giây
             sock.connect((self.target_ip, self.target_port))
 
-            # 3. Đóng gói Header: FILE|<filename>|<total_size>|
+            # 3. Đóng gói Handshake (nếu có) và Header: FILE|<filename>|<total_size>|
             # Chú ý: filename mã hóa utf-8
+            handshake = b""
+            if self.sender_name and self.sender_tcp_port:
+                handshake = f"PEER|{self.sender_name}|{self.sender_tcp_port}|".encode("utf-8")
             header = f"FILE|{filename}|{total_size}|".encode("utf-8")
-            sock.sendall(header)
+            sock.sendall(handshake + header)
 
             # 4. Gửi nội dung nhị phân theo từng khối CHUNK_SIZE (64KB)
             sent_bytes = 0
@@ -136,6 +143,8 @@ def send_file_async(
     progress_callback: Optional[Callable] = None,
     on_success: Optional[Callable[[str, int], None]] = None,
     on_error: Optional[Callable[[str, str], None]] = None,
+    sender_name: Optional[str] = None,
+    sender_tcp_port: Optional[int] = None,
 ) -> FileSenderThread:
     """
     Hàm tiện ích khởi chạy luồng gửi file ngầm không chặn luồng chính.
@@ -147,6 +156,8 @@ def send_file_async(
         progress_callback=progress_callback,
         on_success=on_success,
         on_error=on_error,
+        sender_name=sender_name,
+        sender_tcp_port=sender_tcp_port,
     )
     sender.start()
     return sender

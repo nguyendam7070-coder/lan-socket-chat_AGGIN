@@ -142,6 +142,11 @@ class MockController:
             return
 
         filename = os.path.basename(filepath)
+        ext = os.path.splitext(filename)[1].lower()
+        msg_type = "gif" if ext == ".gif" else ("image" if ext in {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".ico"} else ("video" if ext in {".mp4", ".avi", ".mov", ".mkv", ".webm", ".wmv", ".m4v"} else "file"))
+        real_size = os.path.getsize(filepath) if os.path.isfile(filepath) else 10 * 1024 * 1024
+        if hasattr(self.session_manager, "add_outgoing_file"):
+            self.session_manager.add_outgoing_file(filepath, file_size=real_size, msg_type=msg_type)
 
         def file_worker():
             total_size = 10 * 1024 * 1024  # Giả lập 10MB

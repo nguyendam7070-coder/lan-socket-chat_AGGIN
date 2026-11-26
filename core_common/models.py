@@ -67,12 +67,18 @@ class ChatMessage:
         sender_name: str,
         text: str,
         is_me: bool = False,
-        timestamp: Optional[str] = None
+        timestamp: Optional[str] = None,
+        msg_type: str = "text",
+        file_path: Optional[str] = None,
+        file_size: int = 0
     ) -> None:
         self.sender_name = sender_name
         self.text = text
         self.is_me = is_me
         self.timestamp = timestamp if timestamp is not None else time.strftime("%H:%M:%S")
+        self.msg_type = msg_type
+        self.file_path = file_path
+        self.file_size = int(file_size)
 
     def format_line(self) -> str:
         return f"[{self.sender_name}] {self.text}"

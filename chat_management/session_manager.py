@@ -208,6 +208,82 @@ class SessionManager:
             else:
                 self._notify_system(f"[*] New message from {sender_name} ({count} unread): {text}")
 
+    def add_outgoing_file(
+        self,
+        file_path: str,
+        file_size: int = 0,
+        msg_type: str = "file",
+    ) -> Optional[ChatMessage]:
+        """
+        Ghi nhận file / phương tiện đã gửi vào lịch sử hội thoại và hiển thị lên khung chat.
+        """
+        filename = os.path.basename(file_path)
+        with self._lock:
+            if not self.current_partner:
+                return None
+            partner = self.current_partner
+            msg = ChatMessage(
+                sender_name=self.my_name,
+                text=filename,
+                is_me=True,
+                msg_type=msg_type,
+                file_path=file_path,
+                file_size=file_size,
+            )
+            self.message_store.append_message(partner.peer_id, msg)
+
+        if self.on_chat_message:
+            try:
+                self.on_chat_message(msg)
+            except Exception as e:
+                print(f"[SessionManager] Lỗi on_chat_message: {e}")
+
+        return msg
+
+    def on_file_received(
+        self,
+        sender_peer_id: str,
+        sender_name: str,
+        file_path: str,
+        file_size: int = 0,
+        msg_type: str = "file",
+    ) -> None:
+        """
+        Tiếp nhận file / ảnh / gif / video từ luồng TCP, lưu lịch sử và hiển thị trực tiếp lên khung chat.
+        """
+        filename = os.path.basename(file_path)
+        msg = ChatMessage(
+            sender_name=sender_name,
+            text=filename,
+            is_me=False,
+            msg_type=msg_type,
+            file_path=file_path,
+            file_size=file_size,
+        )
+
+        with self._lock:
+            self.message_store.append_message(sender_peer_id, msg)
+            is_active_chat = (
+                self.current_partner is not None and self.current_partner.peer_id == sender_peer_id
+            )
+
+        if is_active_chat:
+            if self.on_chat_message:
+                try:
+                    self.on_chat_message(msg)
+                except Exception as e:
+                    print(f"[SessionManager] Lỗi on_chat_message: {e}")
+        else:
+            count = self.unread_tracker.increment_unread(sender_peer_id)
+            preview = f"[{msg_type.upper()}] {filename}"
+            if self.on_unread_notification:
+                try:
+                    self.on_unread_notification(sender_name, sender_peer_id, count, preview)
+                except Exception as e:
+                    print(f"[SessionManager] Lỗi on_unread_notification: {e}")
+            else:
+                self._notify_system(f"[*] {sender_name} đã gửi {filename} ({count} unread)")
+
     def handle_peer_disconnected(self, peer_id: str) -> None:
         """
         Xử lý khi đối tác đang chat bị mất kết nối hoặc thoát đột ngột (Mục 5.3).

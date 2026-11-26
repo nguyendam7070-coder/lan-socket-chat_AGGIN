@@ -467,8 +467,6 @@ class MainWindow(customtkinter.CTk):
             self.show_system_notice("Vui lòng chọn một người bạn từ danh sách trước khi gửi file!")
             return
 
-        self.show_system_notice(f"Đang chuẩn bị gửi file: {file_path}")
-
         if self.controller:
             if hasattr(self.controller, "send_file"):
                 self.controller.send_file(file_path)
@@ -653,9 +651,27 @@ class MainWindow(customtkinter.CTk):
         self._peer_statuses = {f"{p.ip}:{p.tcp_port}": (p.status or "online") for p in peers}
         self.after(0, lambda: self.peer_list_view.render_peers(peers, unread_counts, self.current_partner_id))
 
-    def append_chat_message(self, sender_name: str, text: str, is_me: bool) -> None:
+    def append_chat_message(
+        self,
+        sender_name: str,
+        text: str,
+        is_me: bool,
+        msg_type: str = "text",
+        file_path: Optional[str] = None,
+        file_size: int = 0,
+    ) -> None:
         """Cập nhật tin nhắn mới lên khung chat thread-safe: `self.after(0, ...)`."""
-        self.after(0, lambda: self.chat_view.add_message(sender_name, text, is_me))
+        self.after(
+            0,
+            lambda: self.chat_view.add_message(
+                sender_name,
+                text,
+                is_me,
+                msg_type=msg_type,
+                file_path=file_path,
+                file_size=file_size,
+            ),
+        )
 
     def update_file_progress(
         self,
