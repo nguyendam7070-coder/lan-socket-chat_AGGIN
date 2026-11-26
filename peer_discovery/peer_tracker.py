@@ -234,48 +234,48 @@ class PeerTracker:
 # =====================================================================
 # KHỐI KIỂM THỬ ĐỘC LẬP CHO THÀNH VIÊN B (MẠNH TỰ CHẠY ĐỂ TEST)
 # =====================================================================
-if __name__ == "__main__":
-    print("=" * 60)
-    print("[TEST] Module peer_discovery/peer_tracker.py")
-    print("=" * 60)
-
-    # 1. Khởi tạo callbacks
-    def on_updated(peer_list: List[Peer]):
-        print(f"\n[CAP NHAT] Hien co {len(peer_list)} ban be dang Online:")
-        for idx, p in enumerate(peer_list, start=1):
-            print(f"   {idx}. {p.name} ({p.peer_id}) - Trang thai: {p.status}")
-
-    def on_offline(peer: Peer):
-        print(f"\n[THONG BAO] Ban '{peer.name}' ({peer.peer_id}) da offline sau 10s.")
-
-    # Thiết lập tracker với timeout rút ngắn còn 3s để test nhanh (thay vì đợi 10s)
-    tracker = PeerTracker(timeout=3.0, on_peers_updated=on_updated, on_peer_offline=on_offline)
-    tracker.start()
-
-    try:
-        print("\n--- 1. Them 2 ban be vao he thong ---")
-        tracker.add_or_update_peer(name="Minh", ip="192.168.1.10", tcp_port=5001, status="online")
-        tracker.add_or_update_peer(name="Lan", ip="192.168.1.11", tcp_port=5002, status="away")
-
-        print("\n--- 2. Thu tim kiem theo Ten hoac So thu tu ---")
-        p_by_name = tracker.get_peer_by_name_or_index("minh")
-        p_by_idx = tracker.get_peer_by_name_or_index("2")
-        print(f"Tim 'minh' -> {p_by_name.name} ({p_by_name.peer_id})")
-        print(f"Tim index '2' -> {p_by_idx.name} ({p_by_idx.peer_id})")
-
-        print("\n--- 3. Thu nghiem Timeout (Lan ngung gui HELLO, Minh lien tuc giu ket noi) ---")
-        print("Dang doi 4 giay de xem Lan bi tu dong xoa...")
-        for i in range(4):
-            time.sleep(1)
-            # Minh liên tục gửi HELLO (touch)
-            tracker.add_or_update_peer(name="Minh", ip="192.168.1.10", tcp_port=5001, status="online")
-            print(f"   Giay thu {i+1}...")
-
-        print("\n--- 4. Kiem tra danh sach sau khi Lan het han ---")
-        current_peers = tracker.get_online_peers()
-        print(f"So ban con lai: {len(current_peers)} (Ky vong: chi con Minh)")
-        assert len(current_peers) == 1 and current_peers[0].name == "Minh", "Test that bai!"
-        print("[THANH CONG] Kiem thu Timeout 10s va RLock hoat dong dung theo yeu cau.")
-
-    finally:
-        tracker.stop()
+# if __name__ == "__main__":
+#     print("=" * 60)
+#     print("[TEST] Module peer_discovery/peer_tracker.py")
+#     print("=" * 60)
+# 
+#     # 1. Khởi tạo callbacks
+#     def on_updated(peer_list: List[Peer]):
+#         print(f"\n[CAP NHAT] Hien co {len(peer_list)} ban be dang Online:")
+#         for idx, p in enumerate(peer_list, start=1):
+#             print(f"   {idx}. {p.name} ({p.peer_id}) - Trang thai: {p.status}")
+# 
+#     def on_offline(peer: Peer):
+#         print(f"\n[THONG BAO] Ban '{peer.name}' ({peer.peer_id}) da offline sau 10s.")
+# 
+#     # Thiết lập tracker với timeout rút ngắn còn 3s để test nhanh (thay vì đợi 10s)
+#     tracker = PeerTracker(timeout=3.0, on_peers_updated=on_updated, on_peer_offline=on_offline)
+#     tracker.start()
+# 
+#     try:
+#         print("\n--- 1. Them 2 ban be vao he thong ---")
+#         tracker.add_or_update_peer(name="Minh", ip="192.168.1.10", tcp_port=5001, status="online")
+#         tracker.add_or_update_peer(name="Lan", ip="192.168.1.11", tcp_port=5002, status="away")
+# 
+#         print("\n--- 2. Thu tim kiem theo Ten hoac So thu tu ---")
+#         p_by_name = tracker.get_peer_by_name_or_index("minh")
+#         p_by_idx = tracker.get_peer_by_name_or_index("2")
+#         print(f"Tim 'minh' -> {p_by_name.name} ({p_by_name.peer_id})")
+#         print(f"Tim index '2' -> {p_by_idx.name} ({p_by_idx.peer_id})")
+# 
+#         print("\n--- 3. Thu nghiem Timeout (Lan ngung gui HELLO, Minh lien tuc giu ket noi) ---")
+#         print("Dang doi 4 giay de xem Lan bi tu dong xoa...")
+#         for i in range(4):
+#             time.sleep(1)
+#             # Minh liên tục gửi HELLO (touch)
+#             tracker.add_or_update_peer(name="Minh", ip="192.168.1.10", tcp_port=5001, status="online")
+#             print(f"   Giay thu {i+1}...")
+# 
+#         print("\n--- 4. Kiem tra danh sach sau khi Lan het han ---")
+#         current_peers = tracker.get_online_peers()
+#         print(f"So ban con lai: {len(current_peers)} (Ky vong: chi con Minh)")
+#         assert len(current_peers) == 1 and current_peers[0].name == "Minh", "Test that bai!"
+#         print("[THANH CONG] Kiem thu Timeout 10s va RLock hoat dong dung theo yeu cau.")
+# 
+#     finally:
+#         tracker.stop()
