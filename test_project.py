@@ -508,6 +508,29 @@ class TestEmojiAndGuiSupport(unittest.TestCase):
             app._handle_send_message("/status away")
             app.update()
             self.assertFalse(app._is_active_status)
+
+            # 4. Kiểm tra icon complete trên progress bar, check-check, file.png, circle-play và dán GIF từ Win + .
+            app.progress_bar.update_progress("tx", "demo.pdf", 2048, 100, True)
+            app.update()
+            self.assertIsNotNone(app.progress_bar.label.cget("image"))
+
+            pasted_files = []
+            cv.on_send_file = pasted_files.append
+            dummy_gif = os.path.join(tmp, "win_clip.gif")
+            Image.new("RGB", (40, 40), "purple").save(dummy_gif)
+            cv._handle_pasted_media("file", dummy_gif)
+            self.assertEqual(pasted_files, [dummy_gif])
+
+            cv.add_message("Tester", "doc.pdf", is_me=True, msg_type="file", file_path=dummy_gif, file_size=512)
+            app.update()
+            self.assertIsNotNone(cv._check_check_icon)
+            self.assertIsNotNone(cv._file_icon_me)
+
+            from ui_gui.media_helper import check_text_is_gif_url, add_play_overlay
+            self.assertIsNotNone(check_text_is_gif_url("https://media.giphy.com/media/123/giphy.gif"))
+            self.assertIsNone(check_text_is_gif_url("Xin chào bạn"))
+            played_img = add_play_overlay(Image.new("RGBA", (120, 90), (20, 20, 20, 255)))
+            self.assertEqual(played_img.size, (120, 90))
         finally:
             app.theme_manager.set_theme("Trắng")
             app.destroy()

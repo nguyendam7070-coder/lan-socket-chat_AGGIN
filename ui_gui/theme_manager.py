@@ -42,8 +42,8 @@ PRESET_THEMES: Dict[str, Dict[str, Any]] = {
         "partner_bubble_text": "#0f172a",
         "partner_bubble_name": "#0284c7",
         "partner_bubble_time": "#64748b",
-        "system_badge_bg": "#e0f2fe",
-        "system_badge_text": "#0369a1",
+        "system_badge_bg": "#e2e8f0",
+        "system_badge_text": "#334155",
         "progress_fill": "#0084ff"
     },
     "Đen": {
@@ -51,11 +51,11 @@ PRESET_THEMES: Dict[str, Dict[str, Any]] = {
         "appearance_mode": "dark",
         "window_bg": "#0f172a",
         "gradient_start": "#0f172a",
-        "gradient_end": "#1e293b",
+        "gradient_end": "#162032",
         "sidebar_bg": "#0f172a",
         "card_bg": "#1e293b",
-        "textbox_bg": "#1e293b",
-        "chat_gradient_start": "#1e293b",
+        "textbox_bg": "#162032",
+        "chat_gradient_start": "#162032",
         "chat_gradient_end": "#0f172a",
         "input_bg": "#0f172a",
         "input_border": "#334155",
@@ -72,12 +72,12 @@ PRESET_THEMES: Dict[str, Dict[str, Any]] = {
         "me_bubble_bg": "#0084ff",
         "me_bubble_text": "#ffffff",
         "me_bubble_time": "#dbeafe",
-        "partner_bubble_bg": "#334155",
-        "partner_bubble_text": "#f8fafc",
+        "partner_bubble_bg": "#273549",
+        "partner_bubble_text": "#f1f5f9",
         "partner_bubble_name": "#38bdf8",
         "partner_bubble_time": "#94a3b8",
-        "system_badge_bg": "#0f172a",
-        "system_badge_text": "#fbbf24",
+        "system_badge_bg": "#1e293b",
+        "system_badge_text": "#cbd5e1",
         "progress_fill": "#0084ff"
     }
 }

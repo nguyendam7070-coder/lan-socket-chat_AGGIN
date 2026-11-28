@@ -22,9 +22,9 @@ from typing import Any, Callable, Dict, List, Optional
 import customtkinter
 
 try:
-    from ui_gui.icon_loader import create_avatar_with_status
+    from ui_gui.icon_loader import create_avatar_with_status, load_icon
 except ImportError:
-    from .icon_loader import create_avatar_with_status
+    from .icon_loader import create_avatar_with_status, load_icon
 
 try:
     from core_common.models import Peer
@@ -75,6 +75,7 @@ class PeerListView(customtkinter.CTkScrollableFrame):
         self.peer_buttons: Dict[str, Any] = {}
         self._peer_items: Dict[str, Dict[str, Any]] = {}
         self._current_theme: Optional[Dict[str, Any]] = None
+        self._bell_icon = load_icon("bell.png", (13, 13))
 
         self.grid_columnconfigure(0, weight=1)
 
@@ -131,10 +132,9 @@ class PeerListView(customtkinter.CTkScrollableFrame):
             status_lower = peer.status.lower() if peer.status else "online"
 
             unread = unread_counts.get(pid, 0)
-            unread_tag = f"  🔔({unread})" if unread > 0 else ""
 
             status_text = "" if status_lower == "online" else f" [{status_lower}]"
-            info_text = f"{peer.name}{status_text}\n{pid}{unread_tag}"
+            info_text = f"{peer.name}{status_text}\n{pid}"
 
             btn_fg, _, text_color = self._get_peer_colors(is_active)
 
@@ -173,7 +173,22 @@ class PeerListView(customtkinter.CTkScrollableFrame):
                 fg_color="transparent",
                 cursor="hand2"
             )
-            info_label.pack(side="left", fill="both", expand=True, padx=(0, 8), pady=4)
+            info_label.pack(side="left", fill="both", expand=True, padx=(0, 6), pady=4)
+
+            bind_widgets = [card, avatar_label, info_label]
+            if unread > 0:
+                unread_label = customtkinter.CTkLabel(
+                    card,
+                    text=f" {unread}" if self._bell_icon else f"🔔 {unread}",
+                    image=self._bell_icon,
+                    compound="left",
+                    text_color=text_color,
+                    font=customtkinter.CTkFont(size=11, weight="bold"),
+                    fg_color="transparent",
+                    cursor="hand2",
+                )
+                unread_label.pack(side="right", padx=(0, 10))
+                bind_widgets.append(unread_label)
 
             def _on_enter(_e: Any, p_id: str = pid) -> None:
                 item = self._peer_items.get(p_id)
@@ -187,7 +202,7 @@ class PeerListView(customtkinter.CTkScrollableFrame):
                     fg_c, _, _ = self._get_peer_colors(p_id == self.current_partner_id)
                     item["card"].configure(fg_color=fg_c)
 
-            for w in (card, avatar_label, info_label):
+            for w in bind_widgets:
                 w.bind("<Button-1>", lambda _e, p_id=pid: self._on_peer_click(p_id))
                 w.bind("<Enter>", _on_enter)
                 w.bind("<Leave>", _on_leave)

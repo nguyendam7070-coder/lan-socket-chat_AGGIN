@@ -23,6 +23,7 @@ Class `ChatView(customtkinter.CTkFrame)`:
 """
 
 import os
+import threading
 import time
 import tkinter
 import tkinter.font as tkfont
@@ -31,7 +32,13 @@ from typing import Any, Callable, Dict, List, Optional
 import customtkinter
 
 try:
-    from ui_gui.icon_loader import load_icon, create_avatar_with_status, create_play_icon, create_pause_icon
+    from ui_gui.icon_loader import (
+        load_icon,
+        load_tinted_icon,
+        create_avatar_with_status,
+        create_play_icon,
+        create_pause_icon,
+    )
     from ui_gui.emoji_helper import (
         EMOTE_CATEGORIES,
         get_emoji_ctk_image,
@@ -46,6 +53,7 @@ try:
         add_play_overlay,
         cv2,
         detect_media_type,
+        download_media_url,
         extract_video_thumbnail,
         format_size,
         is_pure_emote,
@@ -56,7 +64,13 @@ try:
         round_image_corners,
     )
 except ImportError:
-    from .icon_loader import load_icon, create_avatar_with_status, create_play_icon, create_pause_icon
+    from .icon_loader import (
+        load_icon,
+        load_tinted_icon,
+        create_avatar_with_status,
+        create_play_icon,
+        create_pause_icon,
+    )
     from .emoji_helper import (
         EMOTE_CATEGORIES,
         get_emoji_ctk_image,
@@ -71,6 +85,7 @@ except ImportError:
         add_play_overlay,
         cv2,
         detect_media_type,
+        download_media_url,
         extract_video_thumbnail,
         format_size,
         is_pure_emote,
@@ -152,8 +167,9 @@ class ChatView(customtkinter.CTkFrame):
         self._media_jobs: List[str] = []
         self._media_refs: List[Any] = []
         self._media_flags: List[Dict[str, Any]] = []
+        self._rendered_messages: List[Dict[str, Any]] = []
         self._emote_popup: Optional[customtkinter.CTkToplevel] = None
-        self._cmd_popup: Optional[customtkinter.CTkToplevel] = None
+        self._cmd_popup: Optional[customtkinter.CTkFrame] = None
         self._cmd_popup_query: Optional[str] = None
         self._cmd_popup_opened_at: float = 0.0
         self._current_theme: Dict[str, Any] = {
@@ -174,8 +190,8 @@ class ChatView(customtkinter.CTkFrame):
             "partner_bubble_text": "#0f172a",
             "partner_bubble_name": "#0284c7",
             "partner_bubble_time": "#64748b",
-            "system_badge_bg": "#e0f2fe",
-            "system_badge_text": "#0369a1"
+            "system_badge_bg": "#e2e8f0",
+            "system_badge_text": "#334155"
         }
 
         self._header_avatar_img: Any = None
@@ -183,8 +199,12 @@ class ChatView(customtkinter.CTkFrame):
         self._attach_icon = load_icon("attach.png", (18, 18))
         self._emote_icon = load_icon("emote.png", (18, 18))
         self._send_icon = load_icon("send.png", (16, 16))
-        self._play_icon = create_play_icon(14)
-        self._pause_icon = create_pause_icon(14)
+        self._bell_icon = load_icon("bell.png", (15, 15))
+        self._file_icon_me = load_tinted_icon("file.png", (22, 22), "#ffffff")
+        self._file_icon_partner = load_icon("file.png", (22, 22))
+        self._check_check_icon = load_icon("check-check.png", (13, 13))
+        self._play_icon = load_icon("play.png", (14, 14)) or create_play_icon(14)
+        self._pause_icon = load_icon("pause.png", (14, 14)) or create_pause_icon(14)
 
         # Thiết lập bố cục lưới (Grid Layout)
         self.grid_columnconfigure(0, weight=1)
@@ -320,6 +340,7 @@ class ChatView(customtkinter.CTkFrame):
             text_color=self._current_theme.get("text_main", "#0f172a"),
             placeholder_text_color=self._current_theme.get("text_muted", "#64748b"),
             on_text_changed=self._update_command_popup,
+            on_paste_media=self._handle_pasted_media,
         )
         self.msg_entry.pack(side="left", fill="x", expand=True, padx=4, pady=8)
         self.msg_entry.bind("<Return>", lambda event: self._handle_send_message())
@@ -536,13 +557,6 @@ class ChatView(customtkinter.CTkFrame):
         self._cmd_popup_query = query
         self._cmd_popup_opened_at = time.monotonic()
 
-        popup = customtkinter.CTkToplevel(self)
-        popup.withdraw()
-        popup.title("Lệnh hệ thống")
-        popup.overrideredirect(True)
-        popup.attributes("-topmost", True)
-        self._cmd_popup = popup
-
         bg = self._current_theme.get("card_bg", "#f8fafc")
         sec = self._current_theme.get("secondary_btn", "#e2e8f0")
         hover = self._current_theme.get("secondary_btn_hover", "#cbd5e1")
@@ -551,13 +565,13 @@ class ChatView(customtkinter.CTkFrame):
         accent = self._current_theme.get("primary_btn", "#0084ff")
 
         panel = customtkinter.CTkFrame(
-            popup,
+            self,
             fg_color=bg,
             corner_radius=12,
             border_width=1,
             border_color=sec,
         )
-        panel.pack(fill="both", expand=True)
+        self._cmd_popup = panel
 
         font_family = "Segoe UI" if os.name == "nt" else None
         cmd_font = customtkinter.CTkFont(family=font_family, size=12, weight="bold")
@@ -576,7 +590,7 @@ class ChatView(customtkinter.CTkFrame):
                 width=165,
                 cursor="hand2",
             )
-            lbl_cmd.pack(side="left", padx=(8, 6), pady=5)
+            lbl_cmd.pack(side="left", padx=(8, 6), pady=3)
 
             lbl_desc = customtkinter.CTkLabel(
                 row,
@@ -586,7 +600,7 @@ class ChatView(customtkinter.CTkFrame):
                 anchor="w",
                 cursor="hand2",
             )
-            lbl_desc.pack(side="left", fill="x", expand=True, padx=(0, 8), pady=5)
+            lbl_desc.pack(side="left", fill="x", expand=True, padx=(0, 8), pady=3)
 
             def _enter(_e: Any, r: customtkinter.CTkFrame = row) -> None:
                 r.configure(fg_color=hover)
@@ -599,12 +613,12 @@ class ChatView(customtkinter.CTkFrame):
                 w.bind("<Leave>", _leave)
                 w.bind("<Button-1>", lambda _e, cn=cmd_name, ta=takes_args: self._select_command_item(cn, ta))
 
-        popup.update_idletasks()
-        x = max(10, self.msg_entry.winfo_rootx())
-        y = max(10, self.msg_entry.winfo_rooty() - popup.winfo_reqheight() - 6)
-        popup.geometry(f"+{x}+{y}")
-        popup.deiconify()
-        self.msg_entry.focus_set()
+        self.update_idletasks()
+        scale = self._get_widget_scaling() if hasattr(self, "_get_widget_scaling") else 1.0
+        px = max(8, int(self.msg_entry.winfo_x() / scale))
+        py = max(10, int((self.input_frame.winfo_y() - 4) / scale))
+        panel.place(x=px, y=py, anchor="sw")
+        panel.lift()
 
     def _handle_send_message(self) -> None:
         """Lấy text từ ô nhập và chuyển tiếp cho callback xử lý gửi."""
@@ -628,6 +642,21 @@ class ChatView(customtkinter.CTkFrame):
         file_path = filedialog.askopenfilename(title="Chọn file cần gửi qua mạng LAN")
         if file_path and self.on_send_file:
             self.on_send_file(file_path)
+
+    def _handle_pasted_media(self, kind: str, value: str) -> None:
+        """Xử lý gửi ảnh/GIF được dán từ Windows (Win + . -> GIF hoặc Clipboard)."""
+        if not value or not self.on_send_file:
+            return
+        if kind == "file":
+            self.on_send_file(value)
+            return
+        if kind == "url":
+            def _worker() -> None:
+                local_path = download_media_url(value)
+                if local_path and self.winfo_exists():
+                    self.after(0, lambda p=local_path: self.on_send_file(p) if self.on_send_file else None)
+
+            threading.Thread(target=_worker, daemon=True).start()
 
     def set_partner_info(self, partner_name: str, partner_id: str, status: str = "online") -> None:
         """
@@ -1102,13 +1131,16 @@ class ChatView(customtkinter.CTkFrame):
         if resolved_type == "file" and file_path:
             filename = os.path.basename(file_path)
             size_val = file_size or (os.path.getsize(file_path) if os.path.isfile(file_path) else 0)
+            file_icon = self._file_icon_me if is_me else self._file_icon_partner
             file_lbl = customtkinter.CTkLabel(
                 parent,
-                text=f"📄 {filename}\n{format_size(size_val)}",
+                text=(f"  {filename}\n  {format_size(size_val)}" if file_icon else f"📄 {filename}\n{format_size(size_val)}"),
+                image=file_icon,
+                compound="left",
                 wraplength=320,
                 justify="left",
                 text_color=text_color,
-                font=customtkinter.CTkFont(size=12, weight="bold"),
+                font=customtkinter.CTkFont(family="Segoe UI" if os.name == "nt" else None, size=12, weight="bold"),
             )
             file_lbl.pack(anchor="w", padx=12, pady=(8, 4))
 
@@ -1217,34 +1249,74 @@ class ChatView(customtkinter.CTkFrame):
         """
         row_frame = customtkinter.CTkFrame(self.history_scroll, fg_color="transparent")
         current_time = (timestamp[:5] if isinstance(timestamp, str) and len(timestamp) >= 5 else time.strftime("%H:%M"))
+        self._rendered_messages.append(
+            {
+                "sender_name": sender_name,
+                "text": text,
+                "is_me": is_me,
+                "msg_type": msg_type,
+                "file_path": file_path,
+                "file_size": file_size,
+                "timestamp": current_time,
+            }
+        )
         time_color = self._current_theme.get(
             "text_muted",
             self._current_theme.get("partner_bubble_time", "#94a3b8")
         )
 
-        # 1. Tin nhắn hệ thống (Căn giữa dạng badge)
+        # 1. Tin nhắn hệ thống (Căn giữa dạng badge thoáng, phông chữ hiện đại)
         if sender_name.upper() == "HỆ THỐNG":
             self._last_sender_key = None
-            row_frame.pack(fill="x", padx=10, pady=4)
+            row_frame.pack(fill="x", padx=12, pady=8)
 
             badge_frame = customtkinter.CTkFrame(
                 row_frame,
-                fg_color=self._current_theme.get("system_badge_bg", "#1e293b"),
-                corner_radius=10
+                fg_color=self._current_theme.get("system_badge_bg", "#263349"),
+                border_width=1,
+                border_color=self._current_theme.get("secondary_btn", "#334155"),
+                corner_radius=12,
             )
             badge_frame.pack(anchor="center", pady=2)
 
-            notice_lbl = customtkinter.CTkLabel(
-                badge_frame,
-                text=f"🔔 {text}",
-                wraplength=460,
-                justify="left",
-                text_color=self._current_theme.get("system_badge_text", "#fbbf24"),
-                font=customtkinter.CTkFont(size=11, weight="bold")
-            )
-            notice_lbl.pack(padx=14, pady=4)
+            badge_text_color = self._current_theme.get("system_badge_text", "#cbd5e1")
+            font_family = "Segoe UI" if os.name == "nt" else None
+            lines = [ln for ln in text.splitlines()] or [text]
+            if len(lines) == 1:
+                notice_lbl = customtkinter.CTkLabel(
+                    badge_frame,
+                    text=(f"  {lines[0]}" if self._bell_icon else f"🔔 {lines[0]}"),
+                    image=self._bell_icon,
+                    compound="left",
+                    wraplength=480,
+                    justify="left",
+                    text_color=badge_text_color,
+                    font=customtkinter.CTkFont(family=font_family, size=12),
+                )
+                notice_lbl.pack(padx=16, pady=8)
+            else:
+                inner_notice = customtkinter.CTkFrame(badge_frame, fg_color="transparent")
+                inner_notice.pack(padx=16, pady=10)
+                for idx_ln, ln in enumerate(lines):
+                    is_first = (idx_ln == 0)
+                    ln_lbl = customtkinter.CTkLabel(
+                        inner_notice,
+                        text=(f"  {ln}" if (is_first and self._bell_icon) else (f"🔔 {ln}" if is_first else ln)),
+                        image=self._bell_icon if is_first else None,
+                        compound="left",
+                        wraplength=480,
+                        justify="left",
+                        anchor="w",
+                        text_color=badge_text_color,
+                        font=customtkinter.CTkFont(
+                            family="Consolas" if (not is_first and os.name == "nt" and ln.lstrip().startswith("/")) else font_family,
+                            size=12,
+                            weight="bold" if is_first else "normal",
+                        ),
+                    )
+                    ln_lbl.pack(anchor="w", pady=(0, 4 if idx_ln < len(lines) - 1 else 0))
 
-        # 2. Tin nhắn của chính mình (Căn lề phải - tên & thời gian ở ngoài khung)
+        # 2. Tin nhắn của chính mình (Căn lề phải - tên & thời gian + icon check-check)
         elif is_me:
             is_consecutive = (self._last_sender_key == (True, sender_name))
             self._last_sender_key = (True, sender_name)
@@ -1279,13 +1351,25 @@ class ChatView(customtkinter.CTkFrame):
                 is_me=True,
             )
 
+            meta_row = customtkinter.CTkFrame(container, fg_color="transparent")
+            meta_row.pack(anchor="e", padx=(0, 6), pady=(2, 0))
+
             time_lbl = customtkinter.CTkLabel(
-                container,
+                meta_row,
                 text=current_time,
                 text_color=time_color,
                 font=customtkinter.CTkFont(size=9)
             )
-            time_lbl.pack(anchor="e", padx=(0, 6), pady=(2, 0))
+            time_lbl.pack(side="left")
+
+            check_lbl = customtkinter.CTkLabel(
+                meta_row,
+                text="" if self._check_check_icon else "✓✓",
+                image=self._check_check_icon,
+                text_color=time_color,
+                font=customtkinter.CTkFont(size=9),
+            )
+            check_lbl.pack(side="left", padx=(4, 0))
 
         # 3. Tin nhắn của đối tác (Căn lề trái - tên & thời gian ở ngoài khung)
         else:
@@ -1371,6 +1455,7 @@ class ChatView(customtkinter.CTkFrame):
         self._media_jobs.clear()
         self._media_flags.clear()
         self._media_refs.clear()
+        self._rendered_messages.clear()
 
         self._last_sender_key = None
         for child in self.history_scroll.winfo_children():
@@ -1387,6 +1472,7 @@ class ChatView(customtkinter.CTkFrame):
         """
         Cập nhật toàn bộ màu sắc của ChatView theo bảng màu Theme.
         """
+        prev_name = self._current_theme.get("name")
         self._current_theme = theme
 
         sidebar_bg = theme.get("sidebar_bg", "#ffffff")
@@ -1416,3 +1502,8 @@ class ChatView(customtkinter.CTkFrame):
             text_color=text_main,
             placeholder_text_color=theme.get("text_muted", "#64748b"),
         )
+        if prev_name != theme.get("name") and self._rendered_messages:
+            saved = list(self._rendered_messages)
+            self.clear_chat()
+            for item in saved:
+                self.add_message(**item)

@@ -16,6 +16,7 @@ try:
         normalize_emoji_text,
         split_text_and_emojis,
     )
+    from ui_gui.media_helper import check_text_is_gif_url, extract_clipboard_media
 except ImportError:
     from .emoji_helper import (
         get_emoji_photo_image,
@@ -23,6 +24,7 @@ except ImportError:
         normalize_emoji_text,
         split_text_and_emojis,
     )
+    from .media_helper import check_text_is_gif_url, extract_clipboard_media
 
 
 def _utf16_len(s: str) -> int:
@@ -49,6 +51,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         text_color: str = "#0f172a",
         placeholder_text_color: str = "#94a3b8",
         on_text_changed: Optional[Callable[[str], None]] = None,
+        on_paste_media: Optional[Callable[[str, str], None]] = None,
         **kwargs,
     ) -> None:
         super().__init__(
@@ -69,6 +72,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         self._text_color = text_color
         self._placeholder_color = placeholder_text_color
         self._on_text_changed = on_text_changed
+        self._on_paste_media = on_paste_media
         self._has_focus = False
         self._image_map: Dict[str, str] = {}
         self._image_refs: List[Any] = []
@@ -167,11 +171,22 @@ class RichEmojiEntry(customtkinter.CTkFrame):
             pass
 
     def _on_paste(self, _event: Any = None) -> str:
+        if self._on_paste_media is not None:
+            media = extract_clipboard_media()
+            if media is not None:
+                self._on_paste_media(media[0], media[1])
+                return "break"
         try:
             clip = self.clipboard_get()
         except Exception:
             return "break"
-        clean = normalize_emoji_text(str(clip)).replace("\r\n", " ").replace("\n", " ")
+        raw_clip = str(clip)
+        if self._on_paste_media is not None:
+            gif_url = check_text_is_gif_url(raw_clip)
+            if gif_url:
+                self._on_paste_media("url", gif_url)
+                return "break"
+        clean = normalize_emoji_text(raw_clip).replace("\r\n", " ").replace("\n", " ")
         try:
             if self._text.tag_ranges("sel"):
                 self._text.delete("sel.first", "sel.last")

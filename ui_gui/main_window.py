@@ -449,6 +449,7 @@ class MainWindow(customtkinter.CTk):
                 partner_status = res.status
 
         self.chat_view.set_partner_info(partner_name, peer_id, partner_status)
+        self.progress_bar.reset_and_hide()
         self.show_system_notice(f"Đã bắt đầu phiên trò chuyện với {partner_name}.")
 
     def _execute_slash_command(self, text: str) -> None:
@@ -762,10 +763,16 @@ class MainWindow(customtkinter.CTk):
         filename: str,
         total_size: int,
         pct: int,
-        done: bool
+        done: bool,
+        peer_id: Optional[str] = None,
     ) -> None:
-        """Cập nhật thanh tiến trình gửi/nhận file thread-safe."""
-        self.after(0, lambda: self.progress_bar.update_progress(direction, filename, total_size, pct, done))
+        """Cập nhật thanh tiến trình gửi/nhận file thread-safe (chỉ hiện ở đúng cuộc trò chuyện liên quan)."""
+        def _apply() -> None:
+            if peer_id is not None and peer_id != self.current_partner_id:
+                return
+            self.progress_bar.update_progress(direction, filename, total_size, pct, done)
+
+        self.after(0, _apply)
 
     def show_system_notice(self, notice: str) -> None:
         """Hiển thị thông báo hệ thống lên giao diện."""

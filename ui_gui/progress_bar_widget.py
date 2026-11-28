@@ -21,6 +21,11 @@ Class `ProgressBarWidget(customtkinter.CTkFrame)`:
 from typing import Any, Dict, Optional
 import customtkinter
 
+try:
+    from ui_gui.icon_loader import load_tinted_icon
+except ImportError:
+    from .icon_loader import load_tinted_icon
+
 
 class ProgressBarWidget(customtkinter.CTkFrame):
     """
@@ -35,11 +40,13 @@ class ProgressBarWidget(customtkinter.CTkFrame):
         super().__init__(master, **kwargs)
 
         self._current_theme: Optional[Dict[str, Any]] = None
+        self._complete_icon = load_tinted_icon("complete.png", (16, 16), "#2CC985")
 
         # Nhãn hiển thị thông tin chi tiết: [TX/RX] <filename> (<size>) - <pct>%
         self.label = customtkinter.CTkLabel(
             self,
             text="",
+            compound="right",
             font=customtkinter.CTkFont(size=12, weight="bold"),
             anchor="w"
         )
@@ -107,13 +114,15 @@ class ProgressBarWidget(customtkinter.CTkFrame):
 
         if done:
             self.label.configure(
-                text=f"[{dir_tag}] {filename} ({size_str}) - Hoàn tất 100% ✅",
+                text=f"[{dir_tag}] {filename} ({size_str}) - Hoàn tất 100%  ",
+                image=self._complete_icon,
                 text_color="#2CC985"
             )
             self._auto_hide_id = self.after(3000, self.reset_and_hide)
         else:
             self.label.configure(
                 text=f"[{dir_tag}] {filename} ({size_str}) - {pct_clamped}%",
+                image=None,
                 text_color=text_color
             )
 
@@ -122,7 +131,7 @@ class ProgressBarWidget(customtkinter.CTkFrame):
         Ẩn thanh tiến trình khi hoàn tất hoặc lỗi và reset giá trị về 0.
         """
         self.progress_bar.set(0.0)
-        self.label.configure(text="")
+        self.label.configure(text="", image=None)
         mgr = self.winfo_manager()
         if self._is_active or mgr:
             if mgr == "grid":

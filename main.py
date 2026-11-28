@@ -115,9 +115,10 @@ class _AppController:
         current_bytes: int,
         pct: int,
         done: bool,
+        peer_id: Optional[str] = None,
     ) -> None:
         if self._on_file_progress:
-            self._on_file_progress(direction, filename, total_bytes, pct, done)
+            self._on_file_progress(direction, filename, total_bytes, pct, done, peer_id)
         elif done or pct in (25, 50, 75, 100):
             self._emit_notice(f"[{direction.upper()}] {filename} - {pct}%")
 
@@ -161,7 +162,7 @@ class _AppController:
             filepath=filepath,
             target_ip=partner.ip,
             target_port=partner.tcp_port,
-            progress_callback=self.on_file_progress,
+            progress_callback=lambda **kw: self.on_file_progress(**kw, peer_id=partner.peer_id),
             on_error=lambda name, err: self._emit_notice(f"[Lỗi] Gửi file '{name}' thất bại: {err}"),
             sender_name=self.my_name,
             sender_tcp_port=self.my_port,
@@ -579,7 +580,7 @@ def main() -> None:
                                 client_sock,
                                 filename,
                                 total_size,
-                                progress_callback=controller.on_file_progress,
+                                progress_callback=lambda **kw: controller.on_file_progress(**kw, peer_id=peer_id),
                             )
                             from ui_gui.media_helper import detect_media_type
                             media_type = detect_media_type(saved)

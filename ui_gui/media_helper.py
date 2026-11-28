@@ -7,11 +7,20 @@ và hỗ trợ phát GIF/video trực tiếp hoặc qua trình phát tích hợp
 import ctypes
 from ctypes import wintypes
 import os
+from pathlib import Path
+import re
 import subprocess
 import sys
+import time
 from typing import List, Optional, Tuple
+import urllib.request
 import customtkinter
-from PIL import Image, ImageDraw, ImageOps, ImageSequence
+from PIL import Image, ImageDraw, ImageGrab, ImageOps, ImageSequence
+
+try:
+    from ui_gui.icon_loader import ICONS_DIR
+except ImportError:
+    from .icon_loader import ICONS_DIR
 
 try:
     from ui_gui.emoji_helper import COMMON_EMOTES, is_pure_emote
@@ -74,15 +83,37 @@ def round_image_corners(img: Image.Image, radius: int = 12) -> Image.Image:
 
 
 def add_play_overlay(img: Image.Image) -> Image.Image:
-    """Vẽ nút Play tròn bán trong suốt ở giữa thumbnail video kiểu Messenger."""
+    """Đặt icon circle-play.png ở giữa thumbnail video kiểu Messenger."""
     out = img.convert("RGBA").copy()
     w, h = out.size
-    d = max(28, min(52, min(w, h) // 3))
+    d = max(32, min(56, min(w, h) // 3))
     cx, cy = w // 2, h // 2
     r = d // 2
     overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
-    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(15, 23, 42, 165), outline=(255, 255, 255, 220), width=2)
+    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(15, 23, 42, 130))
+
+    circle_play_path = ICONS_DIR / "circle-play.png"
+    if circle_play_path.exists():
+        try:
+            with Image.open(circle_play_path) as icon:
+                rgba = icon.convert("RGBA").resize((d, d), Image.Resampling.LANCZOS)
+                _, _, _, alpha = rgba.split()
+                white_icon = Image.merge(
+                    "RGBA",
+                    (
+                        Image.new("L", (d, d), 255),
+                        Image.new("L", (d, d), 255),
+                        Image.new("L", (d, d), 255),
+                        alpha,
+                    ),
+                )
+                overlay.paste(white_icon, (cx - r, cy - r), white_icon)
+                return Image.alpha_composite(out, overlay)
+        except Exception:
+            pass
+
+    draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(255, 255, 255, 220), width=2)
     tri_r = max(6, int(r * 0.42))
     offset_x = max(2, int(r * 0.1))
     draw.polygon(
@@ -398,3 +429,129 @@ $win.ShowDialog() | Out-Null
         )
     except Exception:
         open_file_external(file_path)
+
+
+def _get_clipboard_dir() -> str:
+    clip_dir = os.path.join("downloads", "_clipboard")
+    os.makedirs(clip_dir, exist_ok=True)
+    return clip_dir
+
+
+def _read_win32_clipboard_bytes(format_name: str) -> Optional[bytes]:
+    """Đọc dữ liệu nhị phân theo định dạng đăng ký trên Windows Clipboard (vd: 'GIF', 'HTML Format')."""
+    if os.name != "nt":
+        return None
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+    fmt = user32.RegisterClipboardFormatW(format_name)
+    if not fmt or not user32.IsClipboardFormatAvailable(fmt):
+        return None
+    if not user32.OpenClipboard(None):
+        return None
+    try:
+        handle = user32.GetClipboardData(fmt)
+        if not handle:
+            return None
+        ptr = kernel32.GlobalLock(handle)
+        if not ptr:
+            return None
+        try:
+            size = kernel32.GlobalSize(handle)
+            if size <= 0:
+                return None
+            return ctypes.string_at(ptr, size)
+        finally:
+            kernel32.GlobalUnlock(handle)
+    except Exception:
+        return None
+    finally:
+        user32.CloseClipboard()
+
+
+def _extract_gif_url_from_text(text: str) -> Optional[str]:
+    clean = text.strip()
+    if re.match(r"^https?://\S+\.(gif|webp|png|jpg|jpeg)(\?\S*)?$", clean, re.IGNORECASE):
+        return clean
+    if re.match(r"^https?://media\d*\.giphy\.com/\S+$", clean, re.IGNORECASE):
+        return clean
+    if re.match(r"^https?://media\.tenor\.com/\S+$", clean, re.IGNORECASE):
+        return clean
+    return None
+
+
+def extract_clipboard_media() -> Optional[Tuple[str, str]]:
+    """
+    Kiểm tra Clipboard xem có tệp media / ảnh / GIF từ Windows (Win + . hoặc Explorer) không.
+    Trả về:
+        - ('file', local_path) nếu đã có file trên đĩa
+        - ('url', media_url) nếu cần tải GIF từ URL (GIPHY/Tenor)
+        - None nếu chỉ là văn bản thường
+    """
+    # 1. Thử đọc định dạng nhị phân 'GIF' trực tiếp trên Windows Clipboard
+    gif_bytes = _read_win32_clipboard_bytes("GIF")
+    if gif_bytes and gif_bytes[:4] == b"GIF8":
+        dest = os.path.join(_get_clipboard_dir(), f"win_gif_{int(time.time() * 1000)}.gif")
+        with open(dest, "wb") as f:
+            f.write(gif_bytes)
+        return ("file", dest)
+
+    # 2. Thử đọc CF_HDROP (danh sách file) hoặc ảnh chụp màn hình qua ImageGrab
+    try:
+        clip_obj = ImageGrab.grabclipboard()
+        if isinstance(clip_obj, list):
+            for item in clip_obj:
+                if isinstance(item, str) and os.path.isfile(item):
+                    return ("file", item)
+        elif isinstance(clip_obj, Image.Image):
+            is_anim = bool(getattr(clip_obj, "is_animated", False))
+            ext = ".gif" if is_anim else ".png"
+            dest = os.path.join(_get_clipboard_dir(), f"clip_{int(time.time() * 1000)}{ext}")
+            if is_anim:
+                clip_obj.save(dest, save_all=True)
+            else:
+                clip_obj.save(dest)
+            return ("file", dest)
+    except Exception:
+        pass
+
+    # 3. Thử đọc HTML Format (khi Win + . dán <img src="https://...gif">)
+    html_bytes = _read_win32_clipboard_bytes("HTML Format")
+    if html_bytes:
+        html_str = html_bytes.decode("utf-8", errors="ignore")
+        m = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', html_str, re.IGNORECASE)
+        if m:
+            url = m.group(1).strip()
+            if url.startswith(("http://", "https://")):
+                return ("url", url)
+
+    return None
+
+
+def check_text_is_gif_url(text: str) -> Optional[str]:
+    """Kiểm tra văn bản dán vào có phải URL GIF từ Win + . (GIPHY/Tenor) không."""
+    return _extract_gif_url_from_text(text)
+
+
+def download_media_url(url: str) -> Optional[str]:
+    """Tải GIF/ảnh từ URL về thư mục tạm downloads/_clipboard để gửi qua LAN."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "LANMESS/1.0"})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            data = resp.read()
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+        if not data:
+            return None
+        if data[:4] == b"GIF8" or "gif" in ctype or ".gif" in url.lower():
+            ext = ".gif"
+        elif data[:8] == b"\x89PNG\r\n\x1a\n" or "png" in ctype:
+            ext = ".png"
+        elif data[:4] == b"RIFF" or "webp" in ctype:
+            ext = ".webp"
+        else:
+            ext = ".gif"
+        dest = os.path.join(_get_clipboard_dir(), f"win_gif_{int(time.time() * 1000)}{ext}")
+        with open(dest, "wb") as f:
+            f.write(data)
+        return dest
+    except Exception:
+        return None

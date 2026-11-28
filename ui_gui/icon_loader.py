@@ -48,6 +48,36 @@ def load_icon(
         return None
 
 
+def load_tinted_icon(
+    filename: str,
+    size: Tuple[int, int] = (16, 16),
+    color_hex: str = "#ffffff",
+) -> Optional[customtkinter.CTkImage]:
+    """Nạp icon PNG và nhuộm sang một màu hex cố định (dùng trên nền bong bóng hoặc badge)."""
+    icon_path = ICONS_DIR / filename
+    if not icon_path.exists():
+        return None
+    try:
+        img = Image.open(icon_path).convert("RGBA")
+        if img.size != size:
+            img = img.resize(size, Image.Resampling.LANCZOS)
+        _, _, _, alpha = img.split()
+        hex_clean = color_hex.lstrip("#")
+        r, g, b = (int(hex_clean[i:i + 2], 16) for i in (0, 2, 4))
+        tinted = Image.merge(
+            "RGBA",
+            (
+                Image.new("L", size, r),
+                Image.new("L", size, g),
+                Image.new("L", size, b),
+                alpha,
+            ),
+        )
+        return customtkinter.CTkImage(light_image=tinted, dark_image=tinted, size=size)
+    except Exception:
+        return None
+
+
 def _get_avatar_font(font_size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     """Tìm font chữ đậm đẹp trên hệ thống để vẽ chữ cái đầu của tên."""
     for font_name in ("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"):
