@@ -427,9 +427,10 @@ class MainWindow(customtkinter.CTk):
         )
         self.chat_view.grid(row=0, column=0, sticky="nsew", padx=0, pady=0)
 
-        # Thanh tiến trình truyền file
+        # Thanh tiến trình truyền file (ẩn mặc định khi mới mở app)
         self.progress_bar = ProgressBarWidget(self.right_frame)
         self.progress_bar.grid(row=1, column=0, sticky="ew", padx=8, pady=(0, 4))
+        self.progress_bar.grid_remove()
 
     def _handle_peer_selected(self, peer_id: str) -> None:
         """Xử lý khi người dùng click chọn đối tác trò chuyện từ danh sách."""
@@ -450,8 +451,85 @@ class MainWindow(customtkinter.CTk):
         self.chat_view.set_partner_info(partner_name, peer_id, partner_status)
         self.show_system_notice(f"Đã bắt đầu phiên trò chuyện với {partner_name}.")
 
+    def _execute_slash_command(self, text: str) -> None:
+        """Thực thi các câu lệnh '/' ngay trên giao diện GUI."""
+        try:
+            from command_handler.command_router import parse_command_line
+            cmd_name, args_list = parse_command_line(text)
+        except Exception:
+            parts = text.strip().split()
+            cmd_name = parts[0].lower() if parts else ""
+            args_list = parts[1:]
+
+        if cmd_name == "/help":
+            if self.controller and hasattr(self.controller, "handle_help"):
+                self.controller.handle_help()
+            else:
+                self.show_system_notice(
+                    "Các lệnh hỗ trợ:\n"
+                    "  /list                 : Danh sách bạn bè online\n"
+                    "  /chat <tên|STT>       : Bắt đầu chat với bạn bè\n"
+                    "  /send <đường_dẫn>     : Gửi file cho đối tác hiện tại\n"
+                    "  /leave                : Rời phiên chat hiện tại\n"
+                    "  /status <online|away> : Đổi trạng thái hiển thị\n"
+                    "  /help                 : Xem hướng dẫn lệnh\n"
+                    "  /quit                 : Thoát chương trình"
+                )
+        elif cmd_name == "/list":
+            if self.controller and hasattr(self.controller, "handle_list"):
+                self.controller.handle_list()
+            else:
+                peer_names = getattr(self, "_peer_names", {})
+                if not peer_names:
+                    self.show_system_notice("Hiện không có bạn bè nào đang online.")
+                else:
+                    lines = ["=== DANH SÁCH BẠN BÈ ONLINE ==="]
+                    for idx, (pid, pname) in enumerate(peer_names.items(), start=1):
+                        lines.append(f"  {idx}. {pname} ({pid})")
+                    self.show_system_notice("\n".join(lines))
+        elif cmd_name == "/chat":
+            target = " ".join(args_list).strip()
+            if not target:
+                self.show_system_notice("[Lỗi] Thiếu tham số. Cú pháp: /chat <tên|STT|ip:port>")
+                return
+            peer = None
+            if self.controller and hasattr(self.controller, "start_chat_with"):
+                peer = self.controller.start_chat_with(target)
+            if peer is not None and hasattr(peer, "peer_id"):
+                self.current_partner_id = peer.peer_id
+                self.chat_view.set_partner_info(peer.name, peer.peer_id, getattr(peer, "status", "online"))
+                self.peer_list_view.highlight_peer(peer.peer_id)
+                self.show_system_notice(f"Đã bắt đầu phiên trò chuyện với {peer.name}.")
+            elif not self.controller:
+                self.show_system_notice(f"[Lỗi] Không tìm thấy bạn bè '{target}'.")
+        elif cmd_name == "/send":
+            filepath = " ".join(args_list).strip().strip('"').strip("'")
+            if not filepath:
+                self.chat_view._handle_send_file()
+            else:
+                self._handle_send_file(filepath)
+        elif cmd_name == "/leave":
+            self._handle_leave_chat()
+        elif cmd_name == "/status":
+            new_status = args_list[0].strip().lower() if args_list else ""
+            if new_status not in ("online", "away"):
+                self.show_system_notice("[Lỗi] Cú pháp: /status <online|away>")
+                return
+            self.active_status_var.set(new_status == "online")
+            self._on_toggle_active_status()
+            self.show_system_notice(f"Đã chuyển trạng thái sang: {new_status}")
+        elif cmd_name == "/quit":
+            self.show_system_notice("Đang ngắt kết nối và thoát...")
+            self.after(100, self.on_closing)
+        else:
+            self.show_system_notice(f"Lệnh không hợp lệ: {cmd_name}. Gõ /help để xem hướng dẫn.")
+
     def _handle_send_message(self, text: str) -> None:
-        """Xử lý gửi tin nhắn văn bản khi bấm Gửi hoặc gõ Enter."""
+        """Xử lý gửi tin nhắn văn bản hoặc câu lệnh '/' khi bấm Gửi hoặc gõ Enter."""
+        if text.strip().startswith("/"):
+            self._execute_slash_command(text)
+            return
+
         if not self.current_partner_id:
             self.show_system_notice("Vui lòng chọn một người bạn từ danh sách trước khi gửi tin nhắn!")
             return
@@ -578,6 +656,11 @@ class MainWindow(customtkinter.CTk):
         """
         Cập nhật màu sắc toàn bộ cửa sổ chính và các widget con theo Theme.
         """
+        try:
+            customtkinter.set_appearance_mode(theme.get("appearance_mode", "light"))
+        except Exception:
+            pass
+
         window_bg = theme.get("window_bg", "#141e30")
         sidebar_bg = theme.get("sidebar_bg", "#1b263b")
         card_bg = theme.get("card_bg", "#233148")

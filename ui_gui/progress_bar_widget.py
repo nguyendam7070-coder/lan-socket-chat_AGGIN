@@ -123,10 +123,11 @@ class ProgressBarWidget(customtkinter.CTkFrame):
         """
         self.progress_bar.set(0.0)
         self.label.configure(text="")
-        if self._is_active:
-            if self.winfo_manager() == "grid":
+        mgr = self.winfo_manager()
+        if self._is_active or mgr:
+            if mgr == "grid":
                 self.grid_remove()
-            else:
+            elif mgr == "pack":
                 self.pack_forget()
             self._is_active = False
         self._auto_hide_id = None

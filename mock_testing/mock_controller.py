@@ -138,7 +138,7 @@ class MockController:
         current_partner = self.session_manager.current_partner
         if not current_partner:
             if self.session_manager.on_system_notice:
-                self.session_manager.on_system_notice("[THONG BAO] Ban chua chon nguoi de gui file.")
+                self.session_manager.on_system_notice("[THÔNG BÁO] Bạn chưa chọn người để gửi file.")
             return
 
         filename = os.path.basename(filepath)

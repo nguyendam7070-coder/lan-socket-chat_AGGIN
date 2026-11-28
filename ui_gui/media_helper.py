@@ -9,10 +9,14 @@ from ctypes import wintypes
 import os
 import subprocess
 import sys
-import unicodedata
 from typing import List, Optional, Tuple
 import customtkinter
-from PIL import Image, ImageOps, ImageSequence
+from PIL import Image, ImageDraw, ImageOps, ImageSequence
+
+try:
+    from ui_gui.emoji_helper import COMMON_EMOTES, is_pure_emote
+except ImportError:
+    from .emoji_helper import COMMON_EMOTES, is_pure_emote
 
 try:
     import cv2  # type: ignore
@@ -22,13 +26,6 @@ except ImportError:
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".ico"}
 GIF_EXTS = {".gif"}
 VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".wmv", ".m4v"}
-
-COMMON_EMOTES: List[str] = [
-    "😀", "😂", "🥰", "😍", "😎", "🥳",
-    "😭", "😡", "🤔", "😴", "🤩", "🙏",
-    "👍", "👎", "❤️", "🔥", "🎉", "👏",
-    "💯", "✨", "🫶", "🤝", "😢", "🤣",
-]
 
 
 def detect_media_type(file_path: str) -> str:
@@ -41,23 +38,6 @@ def detect_media_type(file_path: str) -> str:
     if ext in VIDEO_EXTS:
         return "video"
     return "file"
-
-
-def is_pure_emote(text: str) -> bool:
-    """Kiểm tra chuỗi có phải tin nhắn chỉ gồm biểu tượng cảm xúc (emote) hay không."""
-    stripped = text.strip()
-    if not stripped or len(stripped) > 16:
-        return False
-    has_symbol = False
-    for ch in stripped:
-        if ch.isspace() or ch in ("\ufe0f", "\u200d"):
-            continue
-        cat = unicodedata.category(ch)
-        if cat.startswith(("So", "Sk")) or ord(ch) >= 0x1F300:
-            has_symbol = True
-        else:
-            return False
-    return has_symbol
 
 
 def format_size(size_bytes: int) -> str:
@@ -78,11 +58,50 @@ def _fit_size(width: int, height: int, max_w: int, max_h: int) -> Tuple[int, int
     return (max(1, int(width * scale)), max(1, int(height * scale)))
 
 
+def round_image_corners(img: Image.Image, radius: int = 12) -> Image.Image:
+    """Bo tròn 4 góc ảnh RGBA để hiển thị đẹp trực tiếp không cần khung nền bong bóng."""
+    rgba = img.convert("RGBA")
+    w, h = rgba.size
+    r = min(radius, w // 4, h // 4)
+    if r <= 1:
+        return rgba
+    mask = Image.new("L", (w, h), 0)
+    draw = ImageDraw.Draw(mask)
+    draw.rounded_rectangle((0, 0, w - 1, h - 1), radius=r, fill=255)
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    out.paste(rgba, (0, 0), mask)
+    return out
+
+
+def add_play_overlay(img: Image.Image) -> Image.Image:
+    """Vẽ nút Play tròn bán trong suốt ở giữa thumbnail video kiểu Messenger."""
+    out = img.convert("RGBA").copy()
+    w, h = out.size
+    d = max(28, min(52, min(w, h) // 3))
+    cx, cy = w // 2, h // 2
+    r = d // 2
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(15, 23, 42, 165), outline=(255, 255, 255, 220), width=2)
+    tri_r = max(6, int(r * 0.42))
+    offset_x = max(2, int(r * 0.1))
+    draw.polygon(
+        [
+            (cx - tri_r // 2 + offset_x, cy - tri_r),
+            (cx - tri_r // 2 + offset_x, cy + tri_r),
+            (cx + tri_r + offset_x, cy),
+        ],
+        fill=(255, 255, 255, 245),
+    )
+    return Image.alpha_composite(out, overlay)
+
+
 def load_image_preview(
     file_path: str,
     max_size: Tuple[int, int] = (260, 220),
+    corner_radius: int = 12,
 ) -> Optional[customtkinter.CTkImage]:
-    """Nạp ảnh tĩnh từ đĩa và thu gọn theo kích thước khung chat."""
+    """Nạp ảnh tĩnh từ đĩa, bo góc nhẹ và thu gọn theo kích thước khung chat."""
     if not file_path or not os.path.isfile(file_path):
         return None
     try:
@@ -90,6 +109,8 @@ def load_image_preview(
             img = ImageOps.exif_transpose(img).convert("RGBA")
             new_size = _fit_size(img.width, img.height, max_size[0], max_size[1])
             resized = img.resize(new_size, Image.Resampling.LANCZOS)
+            if corner_radius > 0:
+                resized = round_image_corners(resized, radius=corner_radius)
             return customtkinter.CTkImage(light_image=resized, dark_image=resized, size=new_size)
     except Exception:
         return None
@@ -98,6 +119,7 @@ def load_image_preview(
 def load_gif_frames(
     file_path: str,
     max_size: Tuple[int, int] = (250, 210),
+    corner_radius: int = 12,
 ) -> Tuple[List[customtkinter.CTkImage], List[int]]:
     """Tách toàn bộ khung hình và thời gian trễ (ms) của ảnh động GIF."""
     frames: List[customtkinter.CTkImage] = []
@@ -109,6 +131,8 @@ def load_gif_frames(
             new_size = _fit_size(img.width, img.height, max_size[0], max_size[1])
             for frame in ImageSequence.Iterator(img):
                 rgba = frame.convert("RGBA").resize(new_size, Image.Resampling.LANCZOS)
+                if corner_radius > 0:
+                    rgba = round_image_corners(rgba, radius=corner_radius)
                 ctk_img = customtkinter.CTkImage(light_image=rgba, dark_image=rgba, size=new_size)
                 frames.append(ctk_img)
                 dur = int(frame.info.get("duration", img.info.get("duration", 80)) or 80)
@@ -225,9 +249,11 @@ def _extract_windows_shell_thumb(file_path: str, size: int = 260) -> Optional[Im
 
 def extract_video_thumbnail(
     file_path: str,
-    max_size: Tuple[int, int] = (250, 165),
+    max_size: Tuple[int, int] = (280, 190),
+    corner_radius: int = 12,
+    with_play_icon: bool = True,
 ) -> Optional[customtkinter.CTkImage]:
-    """Trích xuất khung hình đại diện của video để hiển thị trực tiếp trong khung chat."""
+    """Trích xuất khung hình đại diện của video (bo góc + nút Play kiểu Messenger)."""
     if not file_path or not os.path.isfile(file_path):
         return None
 
@@ -251,6 +277,10 @@ def extract_video_thumbnail(
 
     new_size = _fit_size(pil_img.width, pil_img.height, max_size[0], max_size[1])
     resized = pil_img.resize(new_size, Image.Resampling.LANCZOS)
+    if corner_radius > 0:
+        resized = round_image_corners(resized, radius=corner_radius)
+    if with_play_icon:
+        resized = add_play_overlay(resized)
     return customtkinter.CTkImage(light_image=resized, dark_image=resized, size=new_size)
 
 

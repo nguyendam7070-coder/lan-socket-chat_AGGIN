@@ -19,10 +19,13 @@ Tên Hàm / Tên Lớp & Quy ước Tham số chuẩn:
 import sys
 import os
 import argparse
+import json
 import logging
+import re
 import signal
+import socket
 import threading
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List, Optional, Tuple
 
 
 # Bộ điều phối trung gian kết nối PeerTracker, SessionManager, MockController và UI
@@ -98,7 +101,9 @@ class _AppController:
             self._on_message(msg.format_line())
 
     def on_unread_notification(self, sender_name: str, peer_id: str, count: int, preview: str) -> None:
-        self._emit_notice(f"[*] Tin nhắn mới từ {sender_name} ({count} chưa đọc): {preview}")
+        from core_common.emoji_text import format_unread_preview
+        formatted = format_unread_preview(preview)
+        self._emit_notice(f"[*] Tin nhắn mới từ {sender_name} ({count} chưa đọc): {formatted}")
         if self._on_peers_updated and self.tracker:
             self._on_peers_updated(self.tracker.get_online_peers())
 
@@ -219,19 +224,140 @@ class _AppController:
 # Tiếp nhận tham số CLI: --name, --port, --cli, --mock
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="LAN Chat & File Sharing")
-    parser.add_argument("--name", type=str, default="User", help="Tên hiển thị trên mạng LAN")
-    parser.add_argument("--port", type=int, default=5001, help="Cổng TCP lắng nghe kết nối")
+    parser.add_argument("--name", type=str, default=None, help="Tên hiển thị trên mạng LAN")
+    parser.add_argument("--port", type=int, default=None, help="Cổng TCP lắng nghe kết nối")
     parser.add_argument("--cli", action="store_true", help="Chạy giao diện dòng lệnh (Console CLI)")
     parser.add_argument("--mock", action="store_true", help="Chạy chế độ giả lập (Mock Mode)")
     args = parser.parse_args()
-    args.name = args.name.strip() or "User"
-    if not (1 <= args.port <= 65535):
+    args.name_provided = args.name is not None
+    args.port_provided = args.port is not None
+    if args.name is not None:
+        args.name = args.name.strip() or "User"
+    if args.port is not None and not (1 <= args.port <= 65535):
         parser.error("Tham số --port phải nằm trong khoảng 1..65535.")
     return args
 
 
+def _get_app_data_dir() -> str:
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def _is_tcp_port_available(port: int) -> bool:
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind(("0.0.0.0", port))
+        return True
+    except OSError:
+        return False
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
+
+
+def _load_user_config(config_path: str) -> Optional[Tuple[str, int]]:
+    if not os.path.isfile(config_path):
+        return None
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            return None
+        name = str(data.get("name", "")).strip()
+        port = int(data.get("port", 0))
+        if not name or not (1 <= port <= 65535):
+            return None
+        return (name, port)
+    except Exception:
+        return None
+
+
+def _save_user_config(config_path: str, name: str, port: int) -> None:
+    try:
+        parent = os.path.dirname(os.path.abspath(config_path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(config_path, "w", encoding="utf-8") as f:
+            json.dump({"name": name, "port": int(port)}, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+def _get_history_storage_path(my_name: str) -> str:
+    safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", my_name).strip(" .") or "User"
+    return os.path.join(_get_app_data_dir(), "history", f"{safe}.json")
+
+
+def _find_available_tcp_port(start_port: int = 5001, max_tries: int = 50) -> int:
+    for p in range(start_port, min(65536, start_port + max_tries)):
+        if _is_tcp_port_available(p):
+            return p
+    return start_port
+
+
+def _prompt_gui_startup_config(default_name: str, default_port: int) -> Optional[Tuple[str, int]]:
+    import customtkinter
+
+    customtkinter.set_appearance_mode("system")
+    dialog = customtkinter.CTk()
+    dialog.title("LANMESS - Tham gia mạng LAN")
+    dialog.geometry("360x240")
+    dialog.resizable(False, False)
+
+    result: Optional[Tuple[str, int]] = None
+
+    title_lbl = customtkinter.CTkLabel(
+        dialog,
+        text="LANMESS",
+        font=customtkinter.CTkFont(size=20, weight="bold"),
+    )
+    title_lbl.pack(pady=(18, 10))
+
+    name_entry = customtkinter.CTkEntry(dialog, width=280, height=34, placeholder_text="Tên hiển thị")
+    name_entry.insert(0, default_name)
+    name_entry.pack(pady=6)
+
+    port_entry = customtkinter.CTkEntry(dialog, width=280, height=34, placeholder_text="Cổng TCP (vd: 5001)")
+    port_entry.insert(0, str(default_port))
+    port_entry.pack(pady=6)
+
+    err_lbl = customtkinter.CTkLabel(dialog, text="", text_color="#ef4444", font=customtkinter.CTkFont(size=11))
+    err_lbl.pack(pady=(2, 2))
+
+    def _submit(_event: Any = None) -> None:
+        nonlocal result
+        entered_name = name_entry.get().strip() or default_name or "User"
+        try:
+            entered_port = int(port_entry.get().strip())
+            if not (1 <= entered_port <= 65535):
+                raise ValueError
+        except ValueError:
+            err_lbl.configure(text="Cổng TCP phải là số từ 1 đến 65535.")
+            return
+        result = (entered_name, entered_port)
+        dialog.destroy()
+
+    start_btn = customtkinter.CTkButton(dialog, text="Bắt đầu trò chuyện", width=280, height=36, command=_submit)
+    start_btn.pack(pady=(4, 14))
+
+    name_entry.bind("<Return>", _submit)
+    port_entry.bind("<Return>", _submit)
+    dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+    name_entry.focus_set()
+    dialog.mainloop()
+    return result
+
+
 # Cấu hình định dạng logging toàn hệ thống
 def setup_logging(level: int = logging.INFO) -> None:
+    if getattr(sys, "frozen", False):
+        if sys.stdout is None:
+            sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        if sys.stderr is None:
+            sys.stderr = open(os.devnull, "w", encoding="utf-8")
     logging.basicConfig(
         level=level,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -260,6 +386,32 @@ def main() -> None:
     args = parse_arguments()
     setup_logging(logging.WARNING if args.cli else logging.INFO)
     logger = logging.getLogger("Main")
+
+    if not args.cli and not args.name_provided:
+        user_cfg_path = os.path.join(_get_app_data_dir(), "user_config.json")
+        saved_cfg = _load_user_config(user_cfg_path)
+        if saved_cfg is not None:
+            saved_name, saved_port = saved_cfg
+            if args.port_provided:
+                args.name = saved_name
+            elif _is_tcp_port_available(saved_port):
+                args.name, args.port = saved_name, saved_port
+            else:
+                chosen = _prompt_gui_startup_config(saved_name, _find_available_tcp_port(saved_port + 1))
+                if chosen is None:
+                    return
+                args.name, args.port = chosen
+        else:
+            default_name = (socket.gethostname() or "User").strip() or "User"
+            default_port = args.port if args.port_provided else _find_available_tcp_port(5001)
+            chosen = _prompt_gui_startup_config(default_name, default_port)
+            if chosen is None:
+                return
+            args.name, args.port = chosen
+            _save_user_config(user_cfg_path, args.name, args.port)
+    else:
+        args.name = (args.name or "User").strip() or "User"
+        args.port = args.port if args.port_provided else 5001
 
     cleanup_callbacks: List[Callable[[], None]] = []
     cleaned_up = False
@@ -302,6 +454,7 @@ def main() -> None:
         from core_common.constants import BROADCAST_INTERVAL, PEER_TIMEOUT, UDP_PORT
         from core_common.utils import get_all_local_ips
         from peer_discovery.peer_tracker import PeerTracker
+        from chat_management.message_store import MessageStore
         from chat_management.session_manager import SessionManager
         from file_transfer.file_receiver import FileReceiver
         from network_framing.protocol_packer import pack_chat_message, pack_peer_handshake
@@ -326,9 +479,11 @@ def main() -> None:
                     pass
 
         tracker = PeerTracker(timeout=PEER_TIMEOUT)
+        message_store = MessageStore(storage_path=_get_history_storage_path(args.name))
         session = SessionManager(
             my_name=args.name,
             peer_tracker=tracker,
+            message_store=message_store,
             send_network_message_func=_send_network_message,
         )
         file_receiver = FileReceiver()

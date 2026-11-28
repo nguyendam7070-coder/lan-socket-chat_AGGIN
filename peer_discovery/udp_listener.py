@@ -57,6 +57,10 @@ class UDPListener:
     def _listen_loop(self) -> None:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            except OSError:
+                pass
             sock.bind(("", UDP_PORT))
             self._sock = sock
     

@@ -16,3 +16,12 @@ downloads/*
 .vscode/
 .idea/
 .agent/
+
+# Dữ liệu cá nhân / lịch sử chat cục bộ
+user_config.json
+history/
+
+# Thư mục đóng gói PyInstaller
+build/
+dist/
+*.spec

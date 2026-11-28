@@ -31,6 +31,7 @@ from typing import Optional, List, Callable
 # Đảm bảo import được khi chạy trực tiếp từ thư mục con
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+from core_common.emoji_text import format_unread_preview
 from core_common.models import Peer, ChatMessage
 from peer_discovery.peer_tracker import PeerTracker
 from chat_management.message_store import MessageStore
@@ -86,12 +87,12 @@ class SessionManager:
         :return: True nếu bắt đầu phiên thành công, False nếu không tìm thấy.
         """
         if not target or not target.strip():
-            self._notify_system("[LOI] Vui long nhap ten hoac so thu tu ban be: /chat <target>")
+            self._notify_system("[LỖI] Vui lòng nhập tên hoặc số thứ tự bạn bè: /chat <target>")
             return False
 
         peer = self.peer_tracker.get_peer_by_name_or_index(target)
         if not peer:
-            self._notify_system(f"[LOI] Khong tim thay ban be phu hop voi tu khoa '{target}'. Dung /list de xem danh sach.")
+            self._notify_system(f"[LỖI] Không tìm thấy bạn bè phù hợp với từ khóa '{target}'. Dùng /list để xem danh sách.")
             return False
 
         with self._lock:
@@ -124,13 +125,13 @@ class SessionManager:
         """
         with self._lock:
             if not self.current_partner:
-                self._notify_system("[THONG BAO] Ban chua o trong phien chat nao.")
+                self._notify_system("[THÔNG BÁO] Bạn chưa ở trong phiên chat nào.")
                 return False
 
             old_partner_name = self.current_partner.name
             self.current_partner = None
 
-        self._notify_system(f"[*] Da roi khoi cuoc tro chuyen voi {old_partner_name}. Quay ve man hinh cho.")
+        self._notify_system(f"[*] Đã rời khỏi cuộc trò chuyện với {old_partner_name}. Quay về màn hình chờ.")
 
         if self.on_partner_changed:
             try:
@@ -150,7 +151,7 @@ class SessionManager:
 
         with self._lock:
             if not self.current_partner:
-                self._notify_system("[THONG BAO] Ban chua chon nguoi de chat. Hay go: /chat <ten hoac STT>")
+                self._notify_system("[THÔNG BÁO] Bạn chưa chọn người để chat. Hãy gõ: /chat <tên hoặc STT>")
                 return False
 
             partner = self.current_partner
@@ -169,10 +170,10 @@ class SessionManager:
             try:
                 success = self.send_network_message_func(partner, clean_text)
                 if not success:
-                    self._notify_system(f"[LOI] Khong the gui tin nhan toi {partner.name}. Vui long thu lai.")
+                    self._notify_system(f"[LỖI] Không thể gửi tin nhắn tới {partner.name}. Vui lòng thử lại.")
                     return False
             except Exception as e:
-                self._notify_system(f"[LOI] Loi mang khi gui tin: {e}")
+                self._notify_system(f"[LỖI] Lỗi mạng khi gửi tin: {e}")
                 return False
 
         return True
@@ -200,13 +201,14 @@ class SessionManager:
         else:
             # Nếu người thứ ba nhắn tới -> Tăng bộ đếm unread và phát chuông thông báo
             count = self.unread_tracker.increment_unread(sender_peer_id)
+            preview = format_unread_preview(text)
             if self.on_unread_notification:
                 try:
-                    self.on_unread_notification(sender_name, sender_peer_id, count, text)
+                    self.on_unread_notification(sender_name, sender_peer_id, count, preview)
                 except Exception as e:
                     print(f"[SessionManager] Lỗi on_unread_notification: {e}")
             else:
-                self._notify_system(f"[*] New message from {sender_name} ({count} unread): {text}")
+                self._notify_system(f"[*] Tin nhắn mới từ {sender_name} ({count} chưa đọc): {preview}")
 
     def add_outgoing_file(
         self,
@@ -292,7 +294,7 @@ class SessionManager:
             if self.current_partner and self.current_partner.peer_id == peer_id:
                 partner_name = self.current_partner.name
                 self.current_partner = None
-                self._notify_system(f"[THONG BAO] Ket noi toi {partner_name} da bi gian doan. Da quay ve man hinh cho.")
+                self._notify_system(f"[THÔNG BÁO] Kết nối tới {partner_name} đã bị gián đoạn. Đã quay về màn hình chờ.")
                 if self.on_partner_changed:
                     try:
                         self.on_partner_changed(None, [])

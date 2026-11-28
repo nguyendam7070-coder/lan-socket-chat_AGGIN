@@ -5,11 +5,22 @@ hình tròn trắng không viền kèm chấm trạng thái đè ở góc phải
 """
 
 from pathlib import Path
+import sys
 from typing import Optional, Tuple
 import customtkinter
 from PIL import Image, ImageDraw, ImageFont
 
-ICONS_DIR = Path(__file__).resolve().parent / "assets" / "icons"
+
+def _resolve_icons_dir() -> Path:
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bundled = Path(meipass) / "ui_gui" / "assets" / "icons"
+        if bundled.exists():
+            return bundled
+    return Path(__file__).resolve().parent / "assets" / "icons"
+
+
+ICONS_DIR = _resolve_icons_dir()
 
 
 def load_icon(
@@ -119,3 +130,36 @@ def create_empty_icon(size: int = 10) -> customtkinter.CTkImage:
     """Tạo icon trong suốt giữ căn lề ngang cho dòng chưa chọn."""
     empty = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     return customtkinter.CTkImage(light_image=empty, dark_image=empty, size=(size, size))
+
+
+def create_play_icon(size: int = 14) -> customtkinter.CTkImage:
+    """Tạo icon Play tam giác sắc nét, tự đổi màu theo theme sáng/tối."""
+    scale = 4
+    c = size * scale
+    imgs = []
+    for color in ("#0f172a", "#f8fafc"):
+        im = Image.new("RGBA", (c, c), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        pts = [
+            (int(c * 0.24), int(c * 0.14)),
+            (int(c * 0.24), int(c * 0.86)),
+            (int(c * 0.86), int(c * 0.50)),
+        ]
+        d.polygon(pts, fill=color)
+        imgs.append(im.resize((size, size), Image.Resampling.LANCZOS))
+    return customtkinter.CTkImage(light_image=imgs[0], dark_image=imgs[1], size=(size, size))
+
+
+def create_pause_icon(size: int = 14) -> customtkinter.CTkImage:
+    """Tạo icon Pause hai vạch dọc sắc nét, tự đổi màu theo theme sáng/tối."""
+    scale = 4
+    c = size * scale
+    imgs = []
+    for color in ("#0f172a", "#f8fafc"):
+        im = Image.new("RGBA", (c, c), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        r = max(2, int(c * 0.08))
+        d.rounded_rectangle((int(c * 0.20), int(c * 0.16), int(c * 0.41), int(c * 0.84)), radius=r, fill=color)
+        d.rounded_rectangle((int(c * 0.59), int(c * 0.16), int(c * 0.80), int(c * 0.84)), radius=r, fill=color)
+        imgs.append(im.resize((size, size), Image.Resampling.LANCZOS))
+    return customtkinter.CTkImage(light_image=imgs[0], dark_image=imgs[1], size=(size, size))

@@ -6,6 +6,7 @@ bong bóng chat Messenger/Zalo, import file JSON tùy biến và lưu cấu hìn
 
 import json
 import os
+import sys
 from typing import Any, Callable, Dict, List, Optional
 import customtkinter
 from PIL import Image, ImageDraw
@@ -116,7 +117,10 @@ class ThemeManager:
 
     def __init__(self, config_dir: Optional[str] = None) -> None:
         if config_dir is None:
-            config_dir = os.path.dirname(os.path.abspath(__file__))
+            if getattr(sys, "frozen", False):
+                config_dir = os.path.dirname(os.path.abspath(sys.executable))
+            else:
+                config_dir = os.path.dirname(os.path.abspath(__file__))
         self.config_file = os.path.join(config_dir, "settings.json")
 
         self.themes: Dict[str, Dict[str, Any]] = dict(PRESET_THEMES)
@@ -124,6 +128,10 @@ class ThemeManager:
         self._listeners: List[Callable[[Dict[str, Any]], None]] = []
 
         self.load_settings()
+        try:
+            customtkinter.set_appearance_mode(self.get_theme().get("appearance_mode", "light"))
+        except Exception:
+            pass
 
     def load_settings(self) -> None:
         """Đọc file settings.json nếu tồn tại."""
@@ -135,6 +143,7 @@ class ThemeManager:
                 saved_theme = data.get("current_theme", "Trắng")
                 if saved_theme in self.themes:
                     self.current_theme_name = saved_theme
+                    customtkinter.set_appearance_mode(self.get_theme().get("appearance_mode", "light"))
         except Exception:
             pass
 
