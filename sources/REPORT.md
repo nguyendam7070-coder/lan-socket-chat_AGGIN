@@ -73,7 +73,7 @@ Hệ thống được thiết kế theo kiến trúc **phân tầng theo module 
 ```
 
 ### Vai trò các module chính
-1. **`core_common/` & `shared_models.py`**: Định nghĩa các hằng số hệ thống (`UDP_PORT = 9999`, `BROADCAST_INTERVAL = 3.0`, `PEER_TIMEOUT = 10.0`, `CHUNK_SIZE = 65536`, `DOWNLOAD_DIR = "downloads"`), mô hình dữ liệu `Peer`, `ChatMessage` và các hàm tiện ích (`get_all_local_ips`, `format_file_size`, `ensure_download_dir`).
+1. **`core_common/` & `shared_models.py`**: Định nghĩa các hằng số hệ thống (UDP Port, Broadcast Interval, Peer Timeout, chunk size, Download direction), mô hình dữ liệu Peer, ChatMessage và các hàm tiện ích.
 2. **`peer_discovery/`**:
    * `UDPBroadcaster`: Định kỳ `3.0s` gửi gói tin điểm danh qua tất cả các giao diện mạng cục bộ (`255.255.255.255`, broadcast của từng subnet, và `127.0.0.1`).
    * `UDPListener`: Lắng nghe trên cổng `9999`, lọc bỏ gói tin của chính mình và chuẩn hóa địa chỉ nội bộ.
@@ -83,16 +83,16 @@ Hệ thống được thiết kế theo kiến trúc **phân tầng theo module 
    * `tcp_server.py`: Mở cổng TCP lắng nghe kết nối đến từ các peer khác.
    * `tcp_client.py`: Chủ động mở kết nối TCP tới `ip:tcp_port` của peer được chọn và gửi gói định danh `PEER`.
    * `tcp_connection_handler.py`: Vòng lặp tiếp nhận các khung `PEER`, `MSG`, `FILE`, `BYE` trên từng socket kết nối.
-5. **`file_transfer/`**: Đọc và gửi tệp tin theo từng khối `65536` bytes (64 KB) trên luồng riêng, đồng thời cập nhật tiến độ (`%`) cho người gửi và lưu tệp an toàn vào thư mục `downloads/` ở phía người nhận (xóa tệp dở dang `.part` / partial file nếu đứt kết nối).
-6. **`chat_management/`**: Quản lý peer đang trò chuyện hiện tại (`SessionManager`), đếm số tin nhắn chưa đọc từ các peer khác (`UnreadTracker`), và lưu lịch sử trò chuyện bền vững (`MessageStore`).
+5. **`file_transfer/`**: Đọc và gửi tệp tin theo từng khối `65536` bytes (64 KB) trên luồng riêng, đồng thời cập nhật tiến độ % cho người gửi và lưu tệp an toàn vào thư mục `downloads/` ở phía người nhận (xóa tệp dở dang `.part` / partial file nếu đứt kết nối).
+6. **`chat_management/`**: Quản lý peer đang trò chuyện hiện tại bằng `SessionManager`, đếm số tin nhắn chưa đọc từ các peer khác ở `UnreadTracker`, và lưu lịch sử trò chuyện bền vững ở`MessageStore`.
 7. **`command_handler/`**: Phân tích và thực thi 7 lệnh chuẩn: `/list`, `/chat`, `/send`, `/leave`, `/status`, `/help`, `/quit`.
-8. **`ui_cli/` & `ui_gui/`**: Hỗ trợ song song hai chế độ giao diện dòng lệnh (`--cli`) và giao diện đồ họa hiện đại (`CustomTkinter`).
+8. **`ui_cli/` & `ui_gui/`**: Hỗ trợ song song hai chế độ giao diện dòng lệnh (`--cli`) và giao diện đồ họa hiện đại với `CustomTkinter`.
 
 ---
 
 ## 3. Mô hình đa luồng & Đồng bộ dữ liệu (Thread Model)
 
-Do ứng dụng vừa phải lắng nghe mạng liên tục, vừa phải gửi broadcast định kỳ, truyền tệp tin và giữ giao diện phản hồi tức thì khi người dùng đang nhập liệu, hệ thống vận hành theo mô hình **đa luồng (Multi-threading)** với các luồng nền (`daemon=True`):
+Do ứng dụng vừa phải lắng nghe mạng liên tục, vừa phải gửi broadcast định kỳ, truyền tệp tin và giữ giao diện phản hồi tức thì khi người dùng đang nhập liệu, hệ thống vận hành theo mô hình "đa luồng" (Multi-threading) với các luồng nền (`daemon=True`):
 
 | STT | Tên luồng | Tác vụ chờ (Blocks on) | Trách nhiệm chính |
 | :-: | :--- | :--- | :--- |
@@ -138,7 +138,7 @@ Vì TCP là **luồng byte liên tục (byte stream)** không có ranh giới g�
    ```text
    MSG|<length_in_bytes>|<utf8_payload>
    ```
-   * Ví dụ: `MSG|11|Xin chao 12` (độ dài tính theo **số byte UTF-8**, không phải số ký tự Unicode, giúp hỗ trợ tiếng Việt có dấu và emoji chính xác tuyệt đối).
+   * Ví dụ: `MSG|11|Xin chao 12` (độ dài tính theo **số byte UTF-8**, không phải số ký tự Unicode, giúp hỗ trợ tiếng Việt có dấu và emoji).
 
 3. **Khung truyền tệp tin (`FILE`):**
    ```text
@@ -166,14 +166,14 @@ Trong `network_framing/socket_reader.py`:
 Tuân thủ yêu cầu mục 4.3 của đề bài: dòng cuối cùng luôn là thanh nhập liệu (`> ...`). Khi có tin nhắn đến đúng lúc người dùng đang gõ dở:
 1. Dùng mã ANSI `\r\033[K` để xóa sạch dòng nhập hiện tại trên màn hình.
 2. In tin nhắn mới đến kèm xuống dòng.
-3. Vẽ lại dấu nhắc `> ` cùng toàn bộ nội dung người dùng đang gõ dở trong bộ đệm bàn phím (`msvcrt.getwch()` trên Windows).
+
 
 ### 5.2. Giao diện đồ họa GUI (`CustomTkinter`)
 * **Danh sách bạn bè trực tuyến (`PeerListView`)**: Hiển thị avatar chữ cái đầu, tên, địa chỉ `IP:Port`, chấm trạng thái xanh (`online`) / vàng (`away`), và huy hiệu thông báo số tin nhắn chưa đọc (`unread`) kèm biểu tượng chuông.
 * **Khung trò chuyện (`ChatView`)**:
   * Hỗ trợ hai chủ đề giao diện **Trắng (Light)** và **Đen (Dark)** đồng bộ toàn bộ thành phần.
   * Thanh gợi ý lệnh `/` tự động khi gõ dấu gạch chéo (hỗ trợ đóng bằng `Esc` hoặc click ra ngoài).
-  * Gửi và hiển thị **Emoji (Twemoji)**, **Ảnh**, **GIF động** (có nút phát/tạm dừng) và **Video inline** ngay trong khung chat.
+  * Gửi và hiển thị **Emoji (Twemoji)**, **Ảnh**, **GIF động** và **Video inline** ngay trong khung chat.
   * Thanh tiến độ gửi/nhận tệp tin (`ProgressBarWidget`) gắn riêng cho đúng cặp peer đang truyền tệp.
 
 ---
@@ -220,7 +220,7 @@ Tuân thủ yêu cầu mục 4.3 của đề bài: dòng cuối cùng luôn là 
 Dự án **LANMESS** đã hoàn thành đầy đủ các yêu cầu cốt lõi và nâng cao của đề tài:
 * Khám phá bạn bè tự động qua **UDP Broadcast** (chu kỳ `3s`, timeout `10s`, hỗ trợ trạng thái `online`/`away`).
 * Nhắn tin hai chiều đa kết nối và truyền tệp tin qua **TCP** với cơ chế đóng khung chống dính/xé gói (`PEER`, `MSG`, `FILE`, `BYE`).
-* Hỗ trợ song song cả **Console CLI** (chống vỡ dòng khi đang gõ) và **CustomTkinter GUI** (Light/Dark theme, gửi ảnh/GIF/video, tiến độ truyền file theo từng peer).
+* Hỗ trợ song song cả **Console CLI** và **CustomTkinter GUI** .
 
 ### 8.2. Hướng phát triển tương lai
 * Bổ sung mã hóa đầu cuối (TLS/SSL hoặc AES) cho luồng TCP để bảo mật nội dung tin nhắn và tệp tin trong mạng LAN công cộng.
