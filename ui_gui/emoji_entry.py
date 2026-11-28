@@ -73,6 +73,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         self._placeholder_color = placeholder_text_color
         self._on_text_changed = on_text_changed
         self._on_paste_media = on_paste_media
+        self._last_notified_text: str = ""
         self._has_focus = False
         self._image_map: Dict[str, str] = {}
         self._image_refs: List[Any] = []
@@ -159,7 +160,12 @@ class RichEmojiEntry(customtkinter.CTkFrame):
             cb(event)
         return "break"
 
-    def _on_key_release(self, _event: Any = None) -> None:
+    def _on_key_release(self, event: Any = None) -> None:
+        if event is not None and getattr(event, "keysym", "") in (
+            "Escape", "Return", "KP_Enter", "Up", "Down", "Left", "Right",
+            "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Tab",
+        ):
+            return
         self._schedule_sync()
 
     def _on_text_modified(self, _event: Any = None) -> None:
@@ -226,10 +232,13 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         except Exception:
             pass
         if self._on_text_changed is not None:
-            try:
-                self._on_text_changed(self.get())
-            except Exception:
-                pass
+            cur = self.get()
+            if cur != self._last_notified_text:
+                self._last_notified_text = cur
+                try:
+                    self._on_text_changed(cur)
+                except Exception:
+                    pass
         return "break"
 
     def _schedule_sync(self) -> None:
@@ -331,10 +340,13 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         except Exception:
             pass
         if self._on_text_changed is not None:
-            try:
-                self._on_text_changed(self.get())
-            except Exception:
-                pass
+            cur = self.get()
+            if cur != self._last_notified_text:
+                self._last_notified_text = cur
+                try:
+                    self._on_text_changed(cur)
+                except Exception:
+                    pass
 
     def get(self) -> str:
         """Lấy toàn bộ nội dung văn bản (kèm ký tự Unicode của các emoji đang hiển thị)."""
@@ -376,10 +388,13 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         except Exception:
             pass
         if self._on_text_changed is not None:
-            try:
-                self._on_text_changed(self.get())
-            except Exception:
-                pass
+            cur = self.get()
+            if cur != self._last_notified_text:
+                self._last_notified_text = cur
+                try:
+                    self._on_text_changed(cur)
+                except Exception:
+                    pass
 
     def focus(self) -> None:
         self._text.focus()

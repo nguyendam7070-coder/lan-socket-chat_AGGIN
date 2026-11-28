@@ -86,6 +86,9 @@ class UDPListener:
                     if self._is_self_packet(sender_ip, tcp_port):
                         continue
     
+                    if sender_ip in self.local_ips:
+                        sender_ip = "127.0.0.1"
+
                     self.on_peer_hello(name, sender_ip, tcp_port, status)
             finally:
                 sock.close()

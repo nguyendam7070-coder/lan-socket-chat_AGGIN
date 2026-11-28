@@ -805,29 +805,50 @@ class ChatView(customtkinter.CTkFrame):
             if frames:
                 parent.configure(fg_color="transparent")
                 self._media_refs.extend(frames)
+                gif_frame = customtkinter.CTkFrame(parent, fg_color="transparent")
+                gif_frame.pack(padx=2, pady=2)
+
                 gif_lbl = customtkinter.CTkLabel(
-                    parent,
+                    gif_frame,
                     text="",
                     image=frames[0],
                     fg_color="transparent",
                     cursor="hand2",
                 )
-                gif_lbl.pack(padx=2, pady=(2, 4))
+                gif_lbl.pack(padx=0, pady=(0, 4))
 
                 state: Dict[str, Any] = {"playing": True, "idx": 0, "job": None, "alive": True}
                 self._media_flags.append(state)
 
-                ctrl_btn = customtkinter.CTkButton(
-                    parent,
-                    text="⏸ Tạm dừng GIF",
-                    height=24,
+                ctrl_bar = customtkinter.CTkFrame(
+                    gif_frame,
+                    fg_color=self._current_theme.get("card_bg", "#1e293b"),
                     corner_radius=12,
-                    font=customtkinter.CTkFont(size=11, weight="bold"),
+                    height=30,
+                )
+                ctrl_bar.pack(fill="x", padx=0, pady=0)
+
+                ctrl_btn = customtkinter.CTkButton(
+                    ctrl_bar,
+                    text="",
+                    image=self._pause_icon,
+                    width=28,
+                    height=24,
+                    corner_radius=10,
                     fg_color=self._current_theme.get("secondary_btn", "#334155"),
                     hover_color=self._current_theme.get("secondary_btn_hover", "#475569"),
                     text_color=self._current_theme.get("text_main", "#ffffff"),
                 )
-                ctrl_btn.pack(fill="x", padx=2, pady=(0, 2))
+                ctrl_btn.pack(side="left", padx=(4, 4), pady=3)
+
+                gif_tag = customtkinter.CTkLabel(
+                    ctrl_bar,
+                    text="GIF",
+                    font=customtkinter.CTkFont(size=10, weight="bold"),
+                    text_color=self._current_theme.get("text_muted", "#94a3b8"),
+                    fg_color="transparent",
+                )
+                gif_tag.pack(side="right", padx=(4, 10), pady=3)
 
                 def _step() -> None:
                     if not state["alive"] or not state["playing"] or not gif_lbl.winfo_exists():
@@ -842,16 +863,27 @@ class ChatView(customtkinter.CTkFrame):
                 def _toggle(_e: Any = None) -> None:
                     state["playing"] = not state["playing"]
                     if state["playing"]:
-                        ctrl_btn.configure(text="⏸ Tạm dừng GIF")
+                        ctrl_btn.configure(image=self._pause_icon, text="")
+                        gif_lbl.configure(image=frames[state["idx"]])
                         _step()
                     else:
-                        ctrl_btn.configure(text="▶ Phát GIF")
+                        ctrl_btn.configure(image=self._play_icon, text="")
                         if state["job"] is not None:
                             try:
                                 self.after_cancel(state["job"])
                             except Exception:
                                 pass
                             state["job"] = None
+                        cur_pil = getattr(frames[state["idx"]], "_light_image", None)
+                        if cur_pil is not None:
+                            paused_pil = add_play_overlay(cur_pil)
+                            ctk_p = customtkinter.CTkImage(
+                                light_image=paused_pil,
+                                dark_image=paused_pil,
+                                size=paused_pil.size,
+                            )
+                            self._media_refs.append(ctk_p)
+                            gif_lbl.configure(image=ctk_p)
 
                 ctrl_btn.configure(command=_toggle)
                 gif_lbl.bind("<Button-1>", _toggle)
@@ -861,7 +893,7 @@ class ChatView(customtkinter.CTkFrame):
                     state["job"] = job
                     self._media_jobs.append(job)
                 else:
-                    ctrl_btn.configure(text="GIF", state="disabled")
+                    ctrl_btn.configure(image=self._play_icon, text="", state="disabled")
                 return
 
         if resolved_type == "video" and file_path:

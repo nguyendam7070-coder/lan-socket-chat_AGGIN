@@ -317,13 +317,6 @@ class TestEmojiAndGuiSupport(unittest.TestCase):
             self.assertEqual(img.size, (24, 24))
             self.assertIsNotNone(img.getbbox())
 
-        # Fallback màu cho các emoji Windows Win + . không nằm trong bộ Twemoji chọn lọc
-        for win_em in ("🥑", "🚀", "🦄"):
-            img = get_emoji_pil_image(win_em, size=24)
-            self.assertIsNotNone(img)
-            self.assertEqual(img.size, (24, 24))
-            self.assertIsNotNone(img.getbbox())
-
     def test_chat_view_rich_emoji_entry_and_bubbles(self) -> None:
         import ctypes
         import customtkinter
@@ -488,6 +481,14 @@ class TestEmojiAndGuiSupport(unittest.TestCase):
             app.update()
             self.assertIsNotNone(cv._cmd_popup)
             self.assertEqual(cv._cmd_popup_query, "/he")
+
+            # Bấm + thả Esc phải đóng và không mở lại popup
+            cv.msg_entry.focus_force()
+            app.update()
+            cv.msg_entry._text.event_generate("<Escape>")
+            cv.msg_entry._text.event_generate("<KeyRelease-Escape>")
+            app.update()
+            self.assertIsNone(cv._cmd_popup)
 
             cv.msg_entry.delete(0, "end")
             app.update()

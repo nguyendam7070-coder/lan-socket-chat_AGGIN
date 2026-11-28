@@ -1,0 +1,105 @@
+# file_transfer/file_receiver.py
+import sys
+import os
+import socket
+from typing import Optional, Callable
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from core_common.constants import CHUNK_SIZE, DOWNLOAD_DIR
+
+
+class FileReceiver:
+
+    def __init__(self, download_dir: str = DOWNLOAD_DIR) -> None:
+        self.download_dir = download_dir
+        os.makedirs(self.download_dir, exist_ok=True)
+
+    def receive_file(
+        self,
+        sock: socket.socket,
+        filename: str,
+        total_size: int,
+        progress_callback: Optional[Callable] = None,
+    ) -> str:
+        """Nhận toàn bộ dữ liệu file từ socket."""
+        safe_filename = os.path.basename(filename).replace("/", "_").replace("\\", "_")
+        if not safe_filename:
+            safe_filename = "unnamed_received_file"
+
+        part_filepath = os.path.join(self.download_dir, f"{safe_filename}.part")
+        final_filepath = os.path.join(self.download_dir, safe_filename)
+
+        base, ext = os.path.splitext(safe_filename)
+        counter = 1
+        while os.path.exists(final_filepath):
+            final_filepath = os.path.join(self.download_dir, f"{base}_{counter}{ext}")
+            counter += 1
+
+        received_bytes = 0
+        file_obj = None
+
+        try:
+            file_obj = open(part_filepath, "wb")
+
+            if total_size == 0 and progress_callback:
+                try:
+                    progress_callback(
+                        direction="rx",
+                        filename=safe_filename,
+                        total_bytes=0,
+                        current_bytes=0,
+                        pct=100,
+                        done=True,
+                    )
+                except Exception as e:
+                    print(f"[FileReceiver] Lỗi callback tiến độ: {e}")
+
+            while received_bytes < total_size:
+                bytes_to_read = min(CHUNK_SIZE, total_size - received_bytes)
+                chunk = sock.recv(bytes_to_read)
+                if not chunk:
+                    raise ConnectionResetError(
+                        f"Mất kết nối đột ngột giữa chừng khi mới nhận {received_bytes}/{total_size} bytes!"
+                    )
+
+                file_obj.write(chunk)
+                received_bytes += len(chunk)
+
+                pct = int(received_bytes * 100 / total_size) if total_size > 0 else 100
+                if progress_callback:
+                    try:
+                        progress_callback(
+                            direction="rx",
+                            filename=safe_filename,
+                            total_bytes=total_size,
+                            current_bytes=received_bytes,
+                            pct=pct,
+                            done=(received_bytes >= total_size),
+                        )
+                    except Exception as e:
+                        print(f"[FileReceiver] Lỗi callback tiến độ: {e}")
+
+            file_obj.close()
+            file_obj = None
+
+            os.replace(part_filepath, final_filepath)
+            return final_filepath
+
+        except Exception as e:
+            if file_obj:
+                try:
+                    file_obj.close()
+                except Exception:
+                    pass
+
+            if os.path.exists(part_filepath):
+                try:
+                    os.remove(part_filepath)
+                    print(f"[DON DEP] Da xoa file do dang: {part_filepath}")
+                except Exception as del_err:
+                    print(f"[FileReceiver] Không thể xóa file tạm {part_filepath}: {del_err}")
+
+            raise e
+
+
