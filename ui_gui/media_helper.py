@@ -61,6 +61,7 @@ def format_size(size_bytes: int) -> str:
 
 
 def _fit_size(width: int, height: int, max_w: int, max_h: int) -> Tuple[int, int]:
+    """Thu nhỏ kích thước `(width, height)` giữ nguyên tỷ lệ khung hình để vừa trong khung `(max_w, max_h)`."""
     if width <= 0 or height <= 0:
         return (max_w, max_h)
     scale = min(max_w / width, max_h / height, 1.0)
@@ -432,6 +433,7 @@ $win.ShowDialog() | Out-Null
 
 
 def _get_clipboard_dir() -> str:
+    """Tạo (nếu chưa có) và trả về thư mục tạm `downloads/_clipboard` lưu ảnh/GIF dán từ Clipboard."""
     clip_dir = os.path.join("downloads", "_clipboard")
     os.makedirs(clip_dir, exist_ok=True)
     return clip_dir
@@ -469,6 +471,7 @@ def _read_win32_clipboard_bytes(format_name: str) -> Optional[bytes]:
 
 
 def _extract_gif_url_from_text(text: str) -> Optional[str]:
+    """Kiểm tra chuỗi dán vào có phải liên kết ảnh/GIF trực tiếp (đuôi media hoặc GIPHY/Tenor) hay không."""
     clean = text.strip()
     if re.match(r"^https?://\S+\.(gif|webp|png|jpg|jpeg)(\?\S*)?$", clean, re.IGNORECASE):
         return clean

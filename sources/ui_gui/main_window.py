@@ -12,12 +12,14 @@ except ImportError:
     except ImportError:
         class Peer:
             def __init__(self, name: str = "", ip: str = "", tcp_port: int = 0, status: str = "online"):
+                """Khởi tạo lớp Peer dự phòng khi không import được core_common.models."""
                 self.name = name
                 self.ip = ip
                 self.tcp_port = int(tcp_port)
                 self.status = status
             @property
             def peer_id(self) -> str:
+                """Trả về chuỗi định danh `ip:tcp_port` cho lớp Peer dự phòng."""
                 return f"{self.ip}:{self.tcp_port}"
 
 try:
@@ -532,6 +534,7 @@ class MainWindow(customtkinter.CTk):
         state = {"relx": cur_relx}
 
         def _step() -> None:
+            """Tính từng bước vị trí `relx` mỗi 10ms để tạo hiệu ứng trượt mượt cho ngăn kéo cài đặt."""
             diff = target_relx - state["relx"]
             if abs(diff) <= 0.12:
                 if show:
@@ -717,6 +720,7 @@ class MainWindow(customtkinter.CTk):
     ) -> None:
         """Cập nhật thanh tiến trình gửi/nhận file thread-safe (chỉ hiện ở đúng cuộc trò chuyện liên quan)."""
         def _apply() -> None:
+            """Cập nhật giao diện thanh tiến trình trên luồng UI chính nếu đúng đối tác đang mở chat."""
             if peer_id is not None and peer_id != self.current_partner_id:
                 return
             self.progress_bar.update_progress(direction, filename, total_size, pct, done)

@@ -54,6 +54,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         on_paste_media: Optional[Callable[[str, str], None]] = None,
         **kwargs,
     ) -> None:
+        """Khởi tạo ô nhập 1 dòng bọc `tkinter.Text` kèm placeholder, callback thay đổi chữ và dán media."""
         super().__init__(
             master,
             height=height,
@@ -133,34 +134,41 @@ class RichEmojiEntry(customtkinter.CTkFrame):
             pass
 
     def _is_empty(self) -> bool:
+        """Kiểm tra ô nhập hiện tại có đang trống hoàn toàn (không có ký tự lẫn ảnh emoji) hay không."""
         return len(self._text.dump("1.0", "end-1c", text=True, image=True)) == 0
 
     def _focus_input(self, _event: Any = None) -> str:
+        """Đưa con trỏ nhập liệu vào widget `tkinter.Text` bên trong và ẩn nhãn placeholder."""
         self._has_focus = True
         self._placeholder_label.place_forget()
         self._text.focus_set()
         return "break"
 
     def _on_focus_in(self, _event: Any = None) -> None:
+        """Xử lý sự kiện focus vào ô nhập để cập nhật trạng thái ẩn placeholder."""
         self._has_focus = True
         self._update_placeholder()
 
     def _on_focus_out(self, _event: Any = None) -> None:
+        """Xử lý sự kiện mất focus khỏi ô nhập để hiện lại placeholder nếu đang trống."""
         self._has_focus = False
         self._update_placeholder()
 
     def _update_placeholder(self) -> None:
+        """Hiện hoặc ẩn nhãn placeholder dựa theo ô nhập có đang trống và có focus hay không."""
         if self._placeholder_text and self._is_empty() and not self._has_focus:
             self._placeholder_label.place(in_=self._text, x=3, rely=0.5, anchor="w")
         else:
             self._placeholder_label.place_forget()
 
     def _on_return_key(self, event: Any) -> str:
+        """Chặn xuống dòng mặc định của `Text`, gọi các callback đã đăng ký với phím Enter."""
         for cb in list(self._return_callbacks):
             cb(event)
         return "break"
 
     def _on_key_release(self, event: Any = None) -> None:
+        """Lên lịch đồng bộ emoji sau khi nhả phím (bỏ qua các phím điều hướng/điều khiển)."""
         if event is not None and getattr(event, "keysym", "") in (
             "Escape", "Return", "KP_Enter", "Up", "Down", "Left", "Right",
             "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Tab",
@@ -169,6 +177,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         self._schedule_sync()
 
     def _on_text_modified(self, _event: Any = None) -> None:
+        """Bắt sự kiện nội dung `Text` thay đổi (như gõ IME hoặc dán) để lên lịch đồng bộ emoji."""
         try:
             if self._text.edit_modified():
                 self._text.edit_modified(False)
@@ -177,6 +186,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
             pass
 
     def _on_paste(self, _event: Any = None) -> str:
+        """Xử lý sự kiện Ctrl+V: ưu tiên dán ảnh/GIF từ Clipboard hoặc URL GIF, nếu là chữ thì chuẩn hóa emoji và chèn tại chỗ."""
         if self._on_paste_media is not None:
             media = extract_clipboard_media()
             if media is not None:
@@ -203,6 +213,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         return "break"
 
     def _get_range_text(self, start: str, end: str) -> str:
+        """Duyệt khoảng `[start, end]` ghép cả chữ thường và ký tự Unicode của các ảnh emoji đang nhúng."""
         parts: List[str] = []
         for kind, val, _ in self._text.dump(start, end, text=True, image=True):
             if kind == "text":
@@ -212,6 +223,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         return normalize_emoji_text("".join(parts)).replace("\n", "")
 
     def _on_copy(self, _event: Any = None) -> str:
+        """Sao chép đoạn đang bôi đen (kèm emoji Unicode gốc) vào clipboard."""
         if not self._text.tag_ranges("sel"):
             return "break"
         selected = self._get_range_text("sel.first", "sel.last")
@@ -220,6 +232,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         return "break"
 
     def _on_cut(self, _event: Any = None) -> str:
+        """Cắt đoạn đang bôi đen đưa vào clipboard, xóa khỏi ô nhập và thông báo sự kiện đổi nội dung."""
         if not self._text.tag_ranges("sel"):
             return "break"
         selected = self._get_range_text("sel.first", "sel.last")
@@ -242,6 +255,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         return "break"
 
     def _schedule_sync(self) -> None:
+        """Hủy lịch cũ (nếu có) và đặt lịch chạy `_sync_emojis` ở chu kỳ rảnh tiếp theo của Tkinter."""
         if self._sync_job is not None:
             try:
                 self.after_cancel(self._sync_job)
@@ -250,6 +264,7 @@ class RichEmojiEntry(customtkinter.CTkFrame):
         self._sync_job = self.after_idle(self._sync_emojis)
 
     def _sync_emojis(self) -> None:
+        """Chuyển cặp surrogate/ký tự emoji trong `Text` thành ảnh màu Twemoji nội tuyến mà vẫn giữ vị trí con trỏ và tiếng Việt."""
         self._sync_job = None
         if not self.winfo_exists():
             return
@@ -397,21 +412,26 @@ class RichEmojiEntry(customtkinter.CTkFrame):
                     pass
 
     def focus(self) -> None:
+        """Chuyển tiêu điểm bàn phím vào vùng nhập liệu `tkinter.Text` bên trong."""
         self._text.focus()
 
     def focus_set(self) -> None:
+        """Đặt tiêu điểm bàn phím cho vùng nhập liệu `tkinter.Text`."""
         self._text.focus_set()
 
     def focus_force(self) -> None:
+        """Ép chuyển tiêu điểm bàn phím ngay lập tức vào vùng nhập liệu `tkinter.Text`."""
         self._text.focus_force()
 
     def bind(self, sequence: Optional[str] = None, command: Any = None, add: Any = True) -> Any:
+        """Gắn sự kiện bàn phím/chuột: tách riêng phím Enter vào danh sách callback, các sự kiện khác gắn vào `Text`."""
         if sequence in ("<Return>", "<KP_Enter>") and callable(command):
             self._return_callbacks.append(command)
             return None
         return self._text.bind(sequence, command, add=add)
 
     def configure(self, require_redraw: bool = False, **kwargs) -> None:
+        """Cập nhật màu nền, màu chữ, màu/nội dung placeholder đồng bộ giữa khung viền ngoài và widget `Text`."""
         if "fg_color" in kwargs:
             fg = kwargs["fg_color"]
             if fg and fg != "transparent":

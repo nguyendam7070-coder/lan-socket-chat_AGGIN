@@ -45,6 +45,7 @@ class FileSenderThread(threading.Thread):
         sender_name: Optional[str] = None,
         sender_tcp_port: Optional[int] = None,
     ) -> None:
+        """Khởi tạo luồng daemon gửi file với thông tin tệp, địa chỉ đích, các callback và thông tin handshake tùy chọn."""
         super().__init__(daemon=True, name=f"FileSender-{os.path.basename(filepath)}")
         self.filepath = filepath
         self.target_ip = target_ip
@@ -56,6 +57,7 @@ class FileSenderThread(threading.Thread):
         self.sender_tcp_port = sender_tcp_port
 
     def run(self) -> None:
+        """Mở kết nối TCP phụ tới người nhận, gửi gói PEER (nếu có) + header FILE, truyền từng khối 64KB kèm cập nhật tiến độ."""
         filename = os.path.basename(self.filepath)
 
         # 1. Kiểm tra file tồn tại

@@ -15,6 +15,7 @@ import socket
 from typing import Optional
 
 def recv_exact(sock:socket.socket, num_bytes: int) -> Optional[bytes]:
+    """Đọc đủ chính xác num_bytes từ TCP socket (lặp recv phần còn thiếu) để chống dính/xé gói; trả None nếu mất kết nối."""
     buffer = bytearray()
     """ Nếu như số byte đợi trong buffer < số bytes cần đọc trong num_byte
     thì gọi lại hàm sock.recv(số byte cần đọc) để nhận tối đa số bytes còn thiếu,

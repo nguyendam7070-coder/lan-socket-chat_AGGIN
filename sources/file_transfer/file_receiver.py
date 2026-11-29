@@ -12,6 +12,7 @@ from core_common.constants import CHUNK_SIZE, DOWNLOAD_DIR
 class FileReceiver:
 
     def __init__(self, download_dir: str = DOWNLOAD_DIR) -> None:
+        """Khởi tạo bộ nhận file với thư mục lưu trữ đích và tự động tạo thư mục nếu chưa tồn tại."""
         self.download_dir = download_dir
         os.makedirs(self.download_dir, exist_ok=True)
 

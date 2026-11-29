@@ -27,6 +27,7 @@ def _tcp_acceptor_loop(
         server_sock: socket.socket,
         on_incoming_connection: Callable,
 ) -> None:
+    """Vòng lặp nền gọi server_sock.accept() liên tục; mỗi kết nối mới đều chuyển cho callback on_incoming_connection(sock, ip, port)."""
     while True:
         try:
             client_sock, (client_ip, client_port) = server_sock.accept()
@@ -70,6 +71,7 @@ def  start_tcp_server(
 def stop_tcp_server(
     server_sock: Optional[socket.socket] 
     ) ->None:
+    """Đóng server socket an toàn để giải phóng cổng TCP và kết thúc luồng _tcp_acceptor_loop."""
     if server_sock:
         try:
             server_sock.close()

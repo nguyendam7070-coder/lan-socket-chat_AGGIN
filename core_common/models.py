@@ -38,6 +38,7 @@ class Peer:
         status: str = "online",
         last_seen: Optional[float] = None
     ) -> None:
+        """Khởi tạo thực thể Peer đại diện cho một người dùng LAN (tên, IP, cổng TCP, trạng thái, mốc last_seen)."""
         self.name = name
         self.ip = ip
         self.tcp_port = int(tcp_port)
@@ -72,6 +73,7 @@ class ChatMessage:
         file_path: Optional[str] = None,
         file_size: int = 0
     ) -> None:
+        """Khởi tạo bản ghi tin nhắn/file kèm người gửi, nội dung, cờ gửi/nhận, giờ HH:MM:SS và metadata tệp."""
         self.sender_name = sender_name
         self.text = text
         self.is_me = is_me
@@ -81,5 +83,6 @@ class ChatMessage:
         self.file_size = int(file_size)
 
     def format_line(self) -> str:
+        """Trả về chuỗi hiển thị tin nhắn dạng `[Tên] nội dung` để in ra CLI hoặc log."""
         return f"[{self.sender_name}] {self.text}"
 

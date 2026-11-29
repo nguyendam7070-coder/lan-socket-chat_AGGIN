@@ -18,6 +18,7 @@ from typing import List
 from .constants import DOWNLOAD_DIR
 
 def get_all_local_ips() ->List[str]:
+    """Thu thập mọi địa chỉ IPv4 nội bộ của máy (luôn gồm 127.0.0.1) qua hostname và UDP socket giả lập."""
     ips = {"127.0.0.1"}
 
     #Lấy danh sách các IP thông qua hostname

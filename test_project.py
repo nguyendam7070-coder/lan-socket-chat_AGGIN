@@ -45,6 +45,7 @@ from ui_gui.media_helper import detect_media_type, is_pure_emote, load_gif_frame
 
 class TestCoreAndModels(unittest.TestCase):
     def test_peer_and_chat_message(self) -> None:
+        """Kiểm tra khởi tạo Peer, thuộc tính peer_id, kiểm tra hết hạn và định dạng dòng ChatMessage."""
         p = Peer("Quan", "127.0.0.1", 5001, "online")
         self.assertEqual(p.peer_id, "127.0.0.1:5001")
         self.assertFalse(p.is_expired(10.0))
@@ -52,6 +53,7 @@ class TestCoreAndModels(unittest.TestCase):
         self.assertEqual(msg.format_line(), "[Quan] Xin chào")
 
     def test_utils(self) -> None:
+        """Kiểm tra hàm lấy IP nội bộ luôn có 127.0.0.1 và định dạng kích thước file B/KB/MB."""
         self.assertIn("127.0.0.1", get_all_local_ips())
         self.assertEqual(format_file_size(500), "500 B")
         self.assertEqual(format_file_size(2048), "2.0 KB")
@@ -60,6 +62,7 @@ class TestCoreAndModels(unittest.TestCase):
 
 class TestPeerDiscovery(unittest.TestCase):
     def test_peer_tracker_add_search_and_expiry(self) -> None:
+        """Kiểm tra thêm/tìm peer theo tên hoặc STT và cơ chế tự xóa peer quá hạn timeout."""
         offline_events = []
         tracker = PeerTracker(timeout=0.4, on_peer_offline=offline_events.append)
         tracker.start()
@@ -76,11 +79,13 @@ class TestPeerDiscovery(unittest.TestCase):
             tracker.stop()
 
     def test_udp_broadcaster_packet(self) -> None:
+        """Kiểm tra cấu trúc gói tin `HELLO|<name>|<port>|<status>` của UDPBroadcaster."""
         b = UDPBroadcaster("Quan", 5001, get_status=lambda: "away")
         self.assertEqual(b.broadcast_addr, "255.255.255.255")
         self.assertEqual(b.build_hello_packet(), b"HELLO|Quan|5001|away")
 
     def test_udp_broadcaster_and_listener_roundtrip(self) -> None:
+        """Kiểm tra vòng gửi - nhận gói UDP HELLO giữa UDPBroadcaster và UDPListener."""
         discovered = []
         listener = UDPListener(
             my_tcp_port=5999,
@@ -108,6 +113,7 @@ class TestPeerDiscovery(unittest.TestCase):
 
 class TestNetworkFramingAndTCP(unittest.TestCase):
     def test_framing_roundtrip_and_invalid_header(self) -> None:
+        """Kiểm tra đóng gói và giải mã nối tiếp các khung PEER, MSG, FILE, BYE và header lỗi."""
         s1, s2 = socket.socketpair()
         try:
             payload = (
@@ -130,6 +136,7 @@ class TestNetworkFramingAndTCP(unittest.TestCase):
             s2.close()
 
     def test_tcp_server_and_client(self) -> None:
+        """Kiểm tra mở cổng TCP Server, kết nối từ TCP Client và truyền khung PEER."""
         received = []
         srv = start_tcp_server(5120, lambda cs, ip, pt: (received.append(parse_next_frame(cs)), cs.close()))
         self.assertIsNotNone(srv)
@@ -146,6 +153,7 @@ class TestNetworkFramingAndTCP(unittest.TestCase):
 
 class TestChatManagement(unittest.TestCase):
     def test_session_history_and_unread(self) -> None:
+        """Kiểm tra mở/rời phiên chat, tăng/reset bộ đếm unread và rút gọn xem trước tin nhắn."""
         tracker = PeerTracker()
         tracker.add_or_update_peer("Minh", "127.0.0.1", 5002, "online")
         tracker.add_or_update_peer("Lan", "127.0.0.1", 5003, "online")
@@ -184,6 +192,7 @@ class TestChatManagement(unittest.TestCase):
         self.assertTrue(any("Đã rời khỏi cuộc trò chuyện" in n for n in notices))
 
     def test_persistent_message_store_and_user_config(self) -> None:
+        """Kiểm tra lưu/nạp lịch sử chat và cấu hình người dùng bền vững ra file JSON."""
         from main import _load_user_config, _save_user_config
 
         tmp = tempfile.mkdtemp()
@@ -213,12 +222,15 @@ class TestChatManagement(unittest.TestCase):
 
 class TestFileTransferAndMedia(unittest.TestCase):
     def setUp(self) -> None:
+        """Tạo thư mục tạm riêng trước mỗi test case truyền file/media."""
         self.tmp = tempfile.mkdtemp()
 
     def tearDown(self) -> None:
+        """Xóa thư mục tạm sau khi chạy xong test case."""
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_file_transfer_and_partial_cleanup(self) -> None:
+        """Kiểm tra gửi file bất đồng bộ kèm PEER handshake và lưu toàn vẹn ở FileReceiver."""
         img_path = os.path.join(self.tmp, "pic.png")
         Image.new("RGB", (60, 60), "blue").save(img_path)
         dl_dir = os.path.join(self.tmp, "downloads")
@@ -226,6 +238,7 @@ class TestFileTransferAndMedia(unittest.TestCase):
         saved_files = []
 
         def on_conn(cs, ip, pt):
+            """Đọc lần lượt khung PEER và FILE từ kết nối test rồi lưu file qua FileReceiver."""
             f1 = parse_next_frame(cs)
             f2 = parse_next_frame(cs)
             if f1 and f2 and f2[0] == "FILE":
@@ -245,6 +258,7 @@ class TestFileTransferAndMedia(unittest.TestCase):
             stop_tcp_server(srv)
 
     def test_media_helper_detection_and_gif(self) -> None:
+        """Kiểm tra phân loại file media, nhận diện emote thuần và đọc ảnh/khung GIF."""
         self.assertEqual(detect_media_type("a.png"), "image")
         self.assertEqual(detect_media_type("a.gif"), "gif")
         self.assertEqual(detect_media_type("a.mp4"), "video")
@@ -266,6 +280,7 @@ class TestFileTransferAndMedia(unittest.TestCase):
 
 class TestCommands(unittest.TestCase):
     def test_command_router_and_actions(self) -> None:
+        """Kiểm tra phân biệt tin nhắn/lệnh, tách đối số và thực thi lệnh /list."""
         self.assertTrue(command_router.is_command("/list"))
         self.assertFalse(command_router.is_command("hello"))
         self.assertEqual(command_router.parse_command_line("/chat Minh"), ("/chat", ["Minh"]))
@@ -318,6 +333,7 @@ class TestEmojiAndGuiSupport(unittest.TestCase):
             self.assertIsNotNone(img.getbbox())
 
     def test_chat_view_rich_emoji_entry_and_bubbles(self) -> None:
+        """Kiểm tra RichEmojiEntry (placeholder, chèn emoji, mô phỏng surrogate WM_CHAR), bong bóng chat và bảng emote."""
         import ctypes
         import customtkinter
         from ui_gui.chat_view import ChatView
@@ -372,6 +388,7 @@ class TestEmojiAndGuiSupport(unittest.TestCase):
             root.destroy()
 
     def test_progress_bar_hidden_on_start_and_transparent_media_inline_video(self) -> None:
+        """Kiểm tra thanh tiến trình ẩn khi khởi động, nền trong suốt cho ảnh/GIF/video và phát video nội tuyến."""
         import cv2
         import numpy as np
         from ui_gui.main_window import MainWindow
@@ -443,6 +460,7 @@ class TestEmojiAndGuiSupport(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_theme_dark_mode_on_startup_command_popup_and_scrollbar(self) -> None:
+        """Kiểm tra nạp Dark Mode lúc khởi động, hành vi cuộn, popup gợi ý lệnh `/`, lệnh GUI và dán GIF."""
         import json
         import customtkinter
         from ui_gui.main_window import MainWindow

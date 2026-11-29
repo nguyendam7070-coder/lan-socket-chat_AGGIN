@@ -29,6 +29,7 @@ class UDPListener:
       local_ips: Iterable[str],
       on_peer_hello: Callable[[str, str, int, str], None]  
     ):
+        """Khởi tạo bộ lắng nghe UDP cổng 9999 với cổng TCP bản thân, tập IP cục bộ để lọc gói tự phát và callback báo peer mới."""
         self.my_tcp_port = my_tcp_port
         self.local_ips = set(local_ips) | {"127.0.0.1"}
         self.on_peer_hello = on_peer_hello
@@ -37,6 +38,7 @@ class UDPListener:
         self._thread: Optional[threading.Thread] = None
 
     def start(self) -> None:
+        """Bật cờ hoạt động và khởi chạy luồng nền daemon lắng nghe gói tin HELLO trên cổng UDP 9999."""
         if self._running:
             return
         self._running = True
@@ -44,6 +46,7 @@ class UDPListener:
         self._thread.start()
 
     def stop(self) -> None:
+        """Dừng vòng lặp lắng nghe và đóng socket UDP để ngắt lời gọi recvfrom đang chờ."""
         self._running = False
         if self._sock is not None:
             try:
@@ -52,9 +55,11 @@ class UDPListener:
                 pass
 
     def _is_self_packet(self, sender_ip: str, tcp_port: int) -> bool:
+        """Kiểm tra gói HELLO có do chính tiến trình mình phát ra không (trùng IP máy mình và trùng cổng TCP)."""
         return sender_ip in self.local_ips and tcp_port == self.my_tcp_port
 
     def _listen_loop(self) -> None:
+            """Bind socket UDP cổng 9999, đọc gói HELLO|<name>|<port>|<status>, lọc gói tự phát, chuẩn hóa IP nội bộ rồi gọi on_peer_hello."""
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:

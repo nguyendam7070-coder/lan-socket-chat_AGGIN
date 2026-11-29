@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 class UnreadTracker:
 
     def __init__(self) -> None:
+        """Khởi tạo từ điển đếm số tin nhắn chưa đọc theo peer_id cùng RLock bảo vệ đa luồng."""
         self._lock = threading.RLock()
         self._unread_counts: Dict[str, int] = {}
 

@@ -60,6 +60,7 @@ class MockController:
         on_system_notice: Optional[Callable[[str], None]] = None,
         on_file_progress: Optional[Callable] = None,
     ) -> None:
+        """Khởi tạo bộ điều khiển giả lập gắn các module logic thật với hàm gửi mạng ảo để kiểm thử UI."""
         self.my_name = my_name
         self.on_file_progress = on_file_progress
 
@@ -118,6 +119,7 @@ class MockController:
         Giả lập việc gửi qua mạng: Hẹn giờ 1.2s sau bạn ảo sẽ tự động nhắn tin trả lời!
         """
         def auto_reply():
+            """Chờ 1.2 giây rồi tự động phát sinh tin nhắn trả lời mẫu từ bạn ảo gửi về SessionManager."""
             time.sleep(1.2)
             if not self._running:
                 return
@@ -149,6 +151,7 @@ class MockController:
             self.session_manager.add_outgoing_file(filepath, file_size=real_size, msg_type=msg_type)
 
         def file_worker():
+            """Luồng nền mô phỏng gửi file 10MB theo 10 nấc tiến độ (10%..100%) rồi phản hồi xác nhận đã nhận."""
             total_size = 10 * 1024 * 1024  # Giả lập 10MB
             steps = 10
             for i in range(1, steps + 1):

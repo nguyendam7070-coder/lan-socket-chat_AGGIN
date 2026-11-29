@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 def _resolve_icons_dir() -> Path:
+    """Tìm đường dẫn thư mục chứa icon PNG (`assets/icons`), ưu tiên gói `_MEIPASS` khi đóng gói exe."""
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         bundled = Path(meipass) / "ui_gui" / "assets" / "icons"

@@ -8,6 +8,7 @@ try:
     from core_common.utils import get_all_local_ips
 except ImportError:
     def get_all_local_ips() -> List[str]:
+        """Hàm dự phòng trả về ['127.0.0.1'] nếu không import được tiện ích lấy IP mạng nội bộ."""
         return ["127.0.0.1"]
 
 UDP_PORT = 9999
@@ -22,6 +23,7 @@ class UDPBroadcaster:
         get_status: Callable[[], str] = lambda: "online",
         broadcast_addr: str = "255.255.255.255"
     ):
+        """Khởi tạo bộ phát hiện diện UDP với tên, cổng TCP, callback lấy trạng thái và địa chỉ broadcast."""
         self.my_name = my_name
         self.my_tcp_port = my_tcp_port
         self.get_status = get_status
@@ -35,6 +37,7 @@ class UDPBroadcaster:
         return f"HELLO|{self.my_name}|{self.my_tcp_port}|{status}".encode("utf-8")
 
     def start(self) -> None:
+        """Bật cờ hoạt động và khởi chạy luồng nền daemon phát gói HELLO định kỳ."""
         if self._running:
             return
         self._running = True
@@ -42,9 +45,11 @@ class UDPBroadcaster:
         self._thread.start()
 
     def stop(self) -> None:
+        """Đặt cờ _running = False để dừng vòng lặp phát UDP broadcast một cách an toàn."""
         self._running = False
 
     def _send_broadcast_tick(self, main_sock: socket.socket, packet: bytes) -> None:
+        """Phát 1 gói HELLO qua địa chỉ broadcast chính, loopback 127.255.255.255 và subnet broadcast của từng card mạng LAN."""
         try:
             main_sock.sendto(packet, (self.broadcast_addr, UDP_PORT))
         except OSError:
@@ -81,6 +86,7 @@ class UDPBroadcaster:
                             pass
 
     def _broadcast_loop(self) -> None:
+        """Mở socket UDP bật SO_BROADCAST, tạo gói HELLO và phát định kỳ mỗi 3 giây (chia nhịp ngủ 0.2s để thoát nhanh)."""
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         try:

@@ -5,6 +5,7 @@ from typing import List
 from .constants import DOWNLOAD_DIR
 
 def get_all_local_ips() ->List[str]:
+    """Thu thập mọi địa chỉ IPv4 nội bộ của máy (luôn gồm 127.0.0.1) qua hostname và UDP socket giả lập."""
     ips = {"127.0.0.1"}
 
     try:
@@ -28,10 +29,12 @@ def get_all_local_ips() ->List[str]:
 
 
 def ensure_download_dir() -> str:
+    """Tạo thư mục lưu file tải về (DOWNLOAD_DIR) nếu chưa tồn tại và trả về đường dẫn thư mục đó."""
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
     return DOWNLOAD_DIR
 
 def format_file_size(size_in_bytes: int) -> str:
+    """Chuyển đổi dung lượng từ byte sang chuỗi dễ đọc (B, KB hoặc MB)."""
     if size_in_bytes < 1024:
         return f"{size_in_bytes} B"
     elif size_in_bytes < 1024 * 1024:

@@ -36,6 +36,7 @@ class UnreadTracker:
     """
 
     def __init__(self) -> None:
+        """Khởi tạo từ điển đếm số tin nhắn chưa đọc theo peer_id cùng RLock bảo vệ đa luồng."""
         self._lock = threading.RLock()
         # Cấu trúc: {peer_id: unread_count}
         self._unread_counts: Dict[str, int] = {}

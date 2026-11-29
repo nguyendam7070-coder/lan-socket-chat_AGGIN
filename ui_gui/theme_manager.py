@@ -116,6 +116,7 @@ class ThemeManager:
     """
 
     def __init__(self, config_dir: Optional[str] = None) -> None:
+        """Khởi tạo bộ quản lý theme, nạp cấu hình từ `settings.json` và áp dụng chế độ sáng/tối ban đầu."""
         if config_dir is None:
             if getattr(sys, "frozen", False):
                 config_dir = os.path.dirname(os.path.abspath(sys.executable))

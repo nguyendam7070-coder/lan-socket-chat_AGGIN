@@ -20,6 +20,7 @@ class Peer:
         status: str = "online",
         last_seen: Optional[float] = None
     ) -> None:
+        """Khởi tạo thực thể Peer đại diện cho một người dùng LAN (tên, IP, cổng TCP, trạng thái, mốc last_seen)."""
         self.name = name
         self.ip = ip
         self.tcp_port = int(tcp_port)
@@ -28,12 +29,15 @@ class Peer:
 
     @property
     def peer_id(self) -> str:
+        """Trả về mã định danh duy nhất `ip:tcp_port` để phân biệt peer kể cả khi chạy nhiều cửa sổ trên cùng 1 máy."""
         return f"{self.ip}:{self.tcp_port}"
 
     def is_expired(self, timeout: float = PEER_TIMEOUT) -> bool:
+        """Kiểm tra peer đã quá thời gian timeout (mặc định 10s) kể từ gói HELLO cuối chưa."""
         return (time.time() - self.last_seen) > timeout
 
     def touch(self, name: str, status: str) -> None:
+        """Cập nhật tên, trạng thái và làm mới mốc thời gian `last_seen` khi nhận được gói HELLO mới."""
         self.name = name
         self.status = status
         self.last_seen = time.time()
@@ -50,6 +54,7 @@ class ChatMessage:
         file_path: Optional[str] = None,
         file_size: int = 0
     ) -> None:
+        """Khởi tạo bản ghi tin nhắn/file kèm người gửi, nội dung, cờ gửi/nhận, giờ HH:MM:SS và metadata tệp."""
         self.sender_name = sender_name
         self.text = text
         self.is_me = is_me
@@ -59,5 +64,6 @@ class ChatMessage:
         self.file_size = int(file_size)
 
     def format_line(self) -> str:
+        """Trả về chuỗi hiển thị tin nhắn dạng `[Tên] nội dung` để in ra CLI hoặc log."""
         return f"[{self.sender_name}] {self.text}"
 

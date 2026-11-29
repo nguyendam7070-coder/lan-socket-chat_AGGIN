@@ -13,6 +13,7 @@ def connect_to_peer(
         target_port: int,
         timeout: float = 3.0,
         ) -> Optional[socket.socket]:
+    """Mở kết nối TCP tới ip:port của peer trong giới hạn timeout, sau đó bỏ timeout (`None`) để truyền nhận liên tục; trả None nếu thất bại."""
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.settimeout(timeout)

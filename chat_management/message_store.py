@@ -38,6 +38,7 @@ class MessageStore:
     """
 
     def __init__(self, storage_path: Optional[str] = None) -> None:
+        """Khởi tạo kho lưu lịch sử tin nhắn (bảo vệ bằng RLock) và nạp lại dữ liệu cũ từ đĩa nếu có storage_path."""
         self._lock = threading.RLock()
         self.storage_path: Optional[str] = storage_path
         # Cấu trúc: {peer_id: [ChatMessage, ChatMessage, ...]}
@@ -46,6 +47,7 @@ class MessageStore:
             self._load_from_disk()
 
     def _load_from_disk(self) -> None:
+        """Đọc file JSON tại storage_path và khôi phục danh sách ChatMessage theo từng peer_id vào bộ nhớ."""
         if not self.storage_path or not os.path.isfile(self.storage_path):
             return
         try:
@@ -79,6 +81,7 @@ class MessageStore:
             print(f"[MessageStore] Không thể nạp lịch sử chat từ '{self.storage_path}': {e}")
 
     def _save_to_disk(self) -> None:
+        """Tuần tự hóa lịch sử chat sang JSON, ghi qua file tạm .tmp rồi os.replace để lưu an toàn xuống đĩa."""
         if not self.storage_path:
             return
         try:

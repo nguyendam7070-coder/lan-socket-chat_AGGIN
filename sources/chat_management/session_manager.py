@@ -27,6 +27,7 @@ class SessionManager:
         on_unread_notification: Optional[Callable[[str, str, int, str], None]] = None,
         on_system_notice: Optional[Callable[[str], None]] = None,
     ) -> None:
+        """Khởi tạo bộ điều phối phiên chat liên kết PeerTracker, MessageStore, UnreadTracker, hàm gửi mạng và các callback UI."""
         self.my_name = my_name
         self.peer_tracker = peer_tracker or PeerTracker()
         self.message_store = message_store or MessageStore()
@@ -44,6 +45,7 @@ class SessionManager:
 
     @property
     def current_partner_id(self) -> Optional[str]:
+        """Trả về peer_id (`ip:port`) của đối tác đang chat hiện tại, hoặc None nếu chưa chọn ai."""
         with self._lock:
             return self.current_partner.peer_id if self.current_partner else None
 

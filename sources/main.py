@@ -21,6 +21,7 @@ class _AppController:
         mock_ctrl: Any = None,
         cleanup_callback: Optional[Callable[[], None]] = None,
     ) -> None:
+        """Khởi tạo bộ điều phối trung tâm gắn PeerTracker, SessionManager, MockController (nếu có) và hàm dọn dẹp thoát app."""
         self.my_name = my_name
         self.my_port = my_port
         self.tracker = tracker
@@ -44,6 +45,7 @@ class _AppController:
         on_chat_obj: Optional[Callable[[Any], None]] = None,
         on_file_progress: Optional[Callable[..., None]] = None,
     ) -> None:
+        """Đăng ký các hàm callback của giao diện (GUI hoặc CLI) để nhận tin nhắn, thông báo, danh sách peer và tiến độ file."""
         self._on_message = on_message
         self._on_notice = on_notice
         self._on_peers_updated = on_peers_updated
@@ -51,38 +53,46 @@ class _AppController:
         self._on_file_progress = on_file_progress
 
     def _emit_notice(self, text: str) -> None:
+        """Đẩy chuỗi thông báo hệ thống lên giao diện thông qua callback _on_notice."""
         if self._on_notice:
             self._on_notice(text)
 
     def get_status(self) -> str:
+        """Trả về trạng thái hiện tại của bản thân ('online' hoặc 'away') để UDP Broadcaster phát đi."""
         return self.status
 
     def set_status(self, new_status: str) -> None:
+        """Chuẩn hóa và cập nhật trạng thái bản thân nếu thuộc 'online' hoặc 'away'."""
         normalized = new_status.strip().lower()
         if normalized in ("online", "away"):
             self.status = normalized
 
     def get_unread_counts(self) -> dict:
+        """Lấy bảng thống kê {peer_id: số_tin_chưa_đọc} từ UnreadTracker của phiên chat."""
         if self._session and hasattr(self._session, "unread_tracker"):
             return self._session.unread_tracker.get_all_unread()
         return {}
 
     def on_peers_changed(self, peers: List[Any]) -> None:
+        """Thông báo cho giao diện vẽ lại danh sách bạn bè mỗi khi danh bạ PeerTracker thay đổi."""
         if self._on_peers_updated:
             self._on_peers_updated(peers)
 
     def on_peer_offline(self, peer: Any) -> None:
+        """Xử lý khi có peer quá timeout offline: báo SessionManager rời phiên (nếu đang chat với peer đó) và thông báo UI."""
         if self._session and hasattr(self._session, "handle_peer_disconnected"):
             self._session.handle_peer_disconnected(peer.peer_id)
         self._emit_notice(f"[Hệ thống] {peer.name} ({peer.peer_id}) đã offline.")
 
     def on_chat_message(self, msg: Any) -> None:
+        """Chuyển đối tượng ChatMessage lên GUI (_on_chat_obj) hoặc dạng dòng chữ lên CLI (_on_message)."""
         if self._on_chat_obj:
             self._on_chat_obj(msg)
         elif self._on_message:
             self._on_message(msg.format_line())
 
     def on_unread_notification(self, sender_name: str, peer_id: str, count: int, preview: str) -> None:
+        """Định dạng nội dung xem trước tin nhắn mới từ người khác, báo thông báo và làm mới badge chưa đọc trên danh sách peer."""
         from core_common.emoji_text import format_unread_preview
         formatted = format_unread_preview(preview)
         self._emit_notice(f"[*] Tin nhắn mới từ {sender_name} ({count} chưa đọc): {formatted}")
@@ -99,17 +109,20 @@ class _AppController:
         done: bool,
         peer_id: Optional[str] = None,
     ) -> None:
+        """Cập nhật tiến độ truyền/nhận file lên thanh ProgressBar của GUI hoặc in log các mốc 25%, 50%, 75%, 100% trên CLI."""
         if self._on_file_progress:
             self._on_file_progress(direction, filename, total_bytes, pct, done, peer_id)
         elif done or pct in (25, 50, 75, 100):
             self._emit_notice(f"[{direction.upper()}] {filename} - {pct}%")
 
     def start_chat_with(self, target_identifier: str) -> Any:
+        """Mở cuộc trò chuyện với peer khớp tên/STT/peer_id thông qua SessionManager và trả về Peer được chọn."""
         if self._session and self._session.start_chat_with(target_identifier):
             return self._session.current_partner
         return None
 
     def leave_current_chat(self) -> Any:
+        """Rời phiên chat hiện tại qua SessionManager và trả về đối tượng Peer vừa ngắt phiên (nếu có)."""
         if self._session:
             old_partner = self._session.current_partner
             if self._session.leave_current_chat():
@@ -117,10 +130,12 @@ class _AppController:
         return None
 
     def send_chat_message(self, text: str) -> None:
+        """Chuyển nội dung tin nhắn văn bản tới SessionManager để lưu lịch sử và gửi qua TCP."""
         if self._session:
             self._session.send_chat_message(text)
 
     def send_file(self, filepath: str) -> None:
+        """Kiểm tra đối tác và tệp hợp lệ, lưu vào lịch sử chat rồi mở luồng FileSenderThread gửi file (hoặc giả lập khi chạy --mock)."""
         if self._mock_ctrl is not None:
             self._mock_ctrl.simulate_mock_file_send(filepath)
             return
@@ -151,6 +166,7 @@ class _AppController:
         )
 
     def handle_list(self) -> None:
+        """Thực thi lệnh /list: tổng hợp danh sách bạn bè online kèm trạng thái và số tin chưa đọc để hiển thị."""
         peers = self.tracker.get_online_peers() if self.tracker else []
         if not peers:
             self._emit_notice("[Hệ thống] Hiện không có bạn bè nào đang online.")
@@ -164,9 +180,11 @@ class _AppController:
         self._emit_notice("\n".join(lines))
 
     def handle_chat(self, target: str) -> None:
+        """Thực thi lệnh /chat <target> bằng cách gọi start_chat_with."""
         self.start_chat_with(target)
 
     def handle_send(self, filepath: str) -> None:
+        """Thực thi lệnh /send <filepath>: làm sạch dấu ngoặc quanh đường dẫn rồi gọi send_file."""
         clean = filepath.strip().strip('"').strip("'")
         if not clean:
             self._emit_notice("[Lỗi] Thiếu đường dẫn file. Cú pháp: /send <đường_dẫn>")
@@ -174,9 +192,11 @@ class _AppController:
         self.send_file(clean)
 
     def handle_leave(self) -> None:
+        """Thực thi lệnh /leave để rời khỏi cuộc trò chuyện hiện tại."""
         self.leave_current_chat()
 
     def handle_status(self, new_status: str) -> None:
+        """Thực thi lệnh /status <online|away>: kiểm tra hợp lệ, cập nhật trạng thái và thông báo UI."""
         if new_status not in ("online", "away"):
             self._emit_notice("[Lỗi] Cú pháp: /status <online|away>")
             return
@@ -184,6 +204,7 @@ class _AppController:
         self._emit_notice(f"[Hệ thống] Đã chuyển trạng thái sang: {new_status}")
 
     def handle_help(self) -> None:
+        """Thực thi lệnh /help để in hướng dẫn cú pháp các câu lệnh hệ thống."""
         self._emit_notice(
             "Các lệnh hỗ trợ:\n"
             "  /list                 : Danh sách bạn bè online\n"
@@ -196,15 +217,18 @@ class _AppController:
         )
 
     def handle_quit(self) -> None:
+        """Thực thi lệnh /quit: thông báo ngắt kết nối và gọi shutdown() dọn dẹp tài nguyên."""
         self._emit_notice("[Hệ thống] Đang ngắt kết nối và thoát...")
         self.shutdown()
 
     def shutdown(self) -> None:
+        """Kích hoạt _cleanup_callback để đóng socket và dừng các luồng nền an toàn khi thoát."""
         if self._cleanup_callback:
             self._cleanup_callback()
 
 
 def parse_arguments() -> argparse.Namespace:
+    """Phân tích tham số dòng lệnh (--name, --port, --cli, --mock) và kiểm tra hợp lệ cổng TCP (1..65535)."""
     parser = argparse.ArgumentParser(description="LAN Chat & File Sharing")
     parser.add_argument("--name", type=str, default=None, help="Tên hiển thị trên mạng LAN")
     parser.add_argument("--port", type=int, default=None, help="Cổng TCP lắng nghe kết nối")
@@ -221,12 +245,14 @@ def parse_arguments() -> argparse.Namespace:
 
 
 def _get_app_data_dir() -> str:
+    """Trả về thư mục gốc chứa dữ liệu ứng dụng (cạnh file .exe nếu đóng gói, hoặc cạnh main.py)."""
     if getattr(sys, "frozen", False):
         return os.path.dirname(os.path.abspath(sys.executable))
     return os.path.dirname(os.path.abspath(__file__))
 
 
 def _is_tcp_port_available(port: int) -> bool:
+    """Kiểm tra cổng TCP có đang rảnh để bind được hay không; trả True nếu chưa bị tiến trình khác chiếm."""
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         s.bind(("0.0.0.0", port))
@@ -241,6 +267,7 @@ def _is_tcp_port_available(port: int) -> bool:
 
 
 def _load_user_config(config_path: str) -> Optional[Tuple[str, int]]:
+    """Đọc tên người dùng và cổng TCP đã lưu từ file JSON cấu hình; trả None nếu thiếu hoặc không hợp lệ."""
     if not os.path.isfile(config_path):
         return None
     try:
@@ -258,6 +285,7 @@ def _load_user_config(config_path: str) -> Optional[Tuple[str, int]]:
 
 
 def _save_user_config(config_path: str, name: str, port: int) -> None:
+    """Lưu tên người dùng và cổng TCP vào file JSON cấu hình để tự động nạp cho lần chạy sau."""
     try:
         parent = os.path.dirname(os.path.abspath(config_path))
         if parent:
@@ -269,11 +297,13 @@ def _save_user_config(config_path: str, name: str, port: int) -> None:
 
 
 def _get_history_storage_path(my_name: str) -> str:
+    """Tạo đường dẫn file JSON lưu lịch sử chat theo tên người dùng trong thư mục history/."""
     safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", my_name).strip(" .") or "User"
     return os.path.join(_get_app_data_dir(), "history", f"{safe}.json")
 
 
 def _find_available_tcp_port(start_port: int = 5001, max_tries: int = 50) -> int:
+    """Quét tuần tự từ start_port (tối đa max_tries cổng) để tìm một cổng TCP còn trống."""
     for p in range(start_port, min(65536, start_port + max_tries)):
         if _is_tcp_port_available(p):
             return p
@@ -281,6 +311,7 @@ def _find_available_tcp_port(start_port: int = 5001, max_tries: int = 50) -> int
 
 
 def _prompt_gui_startup_config(default_name: str, default_port: int) -> Optional[Tuple[str, int]]:
+    """Mở hộp thoại CustomTkinter cho phép nhập Tên hiển thị và Cổng TCP lúc khởi động khi chưa có cấu hình/tham số."""
     import customtkinter
 
     customtkinter.set_appearance_mode("system")
@@ -310,6 +341,7 @@ def _prompt_gui_startup_config(default_name: str, default_port: int) -> Optional
     err_lbl.pack(pady=(2, 2))
 
     def _submit(_event: Any = None) -> None:
+        """Kiểm tra Tên và Cổng TCP (1..65535) nhập từ dialog, lưu kết quả rồi đóng hộp thoại."""
         nonlocal result
         entered_name = name_entry.get().strip() or default_name or "User"
         try:
@@ -334,6 +366,7 @@ def _prompt_gui_startup_config(default_name: str, default_port: int) -> Optional
 
 
 def setup_logging(level: int = logging.INFO) -> None:
+    """Cấu hình định dạng logging toàn hệ thống và chuyển hướng stdout/stderr khi chạy bản đóng gói (frozen)."""
     if getattr(sys, "frozen", False):
         if sys.stdout is None:
             sys.stdout = open(os.devnull, "w", encoding="utf-8")
@@ -347,7 +380,9 @@ def setup_logging(level: int = logging.INFO) -> None:
 
 
 def setup_shutdown_handlers(cleanup_callbacks: List[Callable[[], None]]) -> None:
+    """Đăng ký bộ xử lý tín hiệu SIGINT/SIGTERM để chạy lần lượt cleanup_callbacks khi tắt chương trình."""
     def _handle_signal(signum: int, frame: Any) -> None:
+        """Gọi toàn bộ hàm dọn dẹp tài nguyên khi nhận tín hiệu ngắt từ hệ điều hành rồi thoát tiến trình."""
         logging.getLogger("Main").info("Nhận tín hiệu ngắt (%s), đang dọn dẹp tài nguyên...", signum)
         for callback in list(cleanup_callbacks):
             try:
@@ -362,6 +397,7 @@ def setup_shutdown_handlers(cleanup_callbacks: List[Callable[[], None]]) -> None
 
 
 def main() -> None:
+    """Điểm khởi chạy chính: nạp tham số/cấu hình, dựng các module UDP/TCP/Logic (hoặc Mock) rồi chạy giao diện GUI/CLI."""
     args = parse_arguments()
     setup_logging(logging.WARNING if args.cli else logging.INFO)
     logger = logging.getLogger("Main")
@@ -396,6 +432,7 @@ def main() -> None:
     cleaned_up = False
 
     def _run_cleanup() -> None:
+        """Đảm bảo gọi ngược danh sách cleanup_callbacks đúng một lần để đóng socket và dừng luồng nền an toàn."""
         nonlocal cleaned_up
         if cleaned_up:
             return
@@ -443,6 +480,7 @@ def main() -> None:
         from tcp_transport.tcp_server import start_tcp_server, stop_tcp_server
 
         def _send_network_message(partner: Any, text: str) -> bool:
+            """Kết nối TCP tới partner, gửi gói handshake PEER kèm gói tin MSG rồi đóng socket."""
             sock = connect_to_peer(partner.ip, partner.tcp_port, timeout=3.0)
             if sock is None:
                 return False
@@ -528,6 +566,7 @@ def main() -> None:
             logger.warning("Chưa khởi chạy được UDP Broadcaster: %s", exc)
 
         def _handle_client_socket(client_sock: Any, client_ip: str, client_port: int) -> None:
+            """Vòng lặp đọc từng khung dữ liệu TCP (PEER, MSG, FILE, BYE) trên kết nối đến và phân phối về tracker/session/file_receiver."""
             peer_name = client_ip
             peer_id = f"{client_ip}:{client_port}"
             try:
@@ -582,6 +621,7 @@ def main() -> None:
                     pass
 
         def _on_incoming_connection(client_sock: Any, client_ip: str, client_port: int) -> None:
+            """Callback được TCP Server gọi khi có kết nối mới; sinh luồng daemon chạy _handle_client_socket."""
             threading.Thread(
                 target=_handle_client_socket,
                 args=(client_sock, client_ip, client_port),
@@ -614,6 +654,7 @@ def main() -> None:
             )
 
             def _on_gui_partner_changed(partner: Any, history: List[Any]) -> None:
+                """Cập nhật khung lịch sử chat và làm mới badge unread trên danh sách peer khi đổi đối tác ở GUI."""
                 if partner is not None:
                     app.after(0, lambda: app.chat_view.display_history(history, animated=False))
                 app.update_peer_list(controller.tracker.get_online_peers(), controller.get_unread_counts())

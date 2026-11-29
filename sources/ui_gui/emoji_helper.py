@@ -24,6 +24,7 @@ except ImportError:
     )
 
 def _resolve_emotes_dir() -> Path:
+    """Tìm đường dẫn thư mục chứa ảnh Twemoji (`assets/emotes`), ưu tiên gói `_MEIPASS` khi đóng gói exe."""
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         bundled = Path(meipass) / "ui_gui" / "assets" / "emotes"

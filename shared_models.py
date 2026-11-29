@@ -29,6 +29,7 @@ class Peer:
     chúng ta sẽ tạo hoặc cập nhật một đối tượng Peer này.
     """
     def __init__(self, name: str, ip: str, tcp_port: int, status: str = "online"):
+        """Khởi tạo đối tượng Peer với tên, IP, cổng TCP, trạng thái và mốc thời gian last_seen hiện tại."""
         self.name = name                  # Tên người dùng (VD: "Minh")
         self.ip = ip                      # Địa chỉ IP (VD: "192.168.1.12" hoặc "127.0.0.1")
         self.tcp_port = int(tcp_port)     # Cổng TCP lắng nghe của người đó (VD: 5001)
@@ -66,6 +67,7 @@ class Peer:
 # ------------------------------------------------------------------------------
 class ChatMessage:
     def __init__(self, sender_name: str, text: str, is_me: bool = False):
+        """Khởi tạo đối tượng ChatMessage gồm người gửi, nội dung, cờ is_me và thời gian HH:MM:SS."""
         self.sender_name = sender_name    # Tên người gửi
         self.text = text                  # Nội dung tin nhắn
         self.is_me = is_me                # True nếu do chính mình gửi, False nếu nhận từ bạn

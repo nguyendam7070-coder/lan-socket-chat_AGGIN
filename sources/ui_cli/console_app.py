@@ -93,6 +93,7 @@ def _keyboard_listener_loop(
     """Vòng lặp đọc phím qua msvcrt.getwch() (trên Windows) vào input_buffer;"""
 
     def _safe_print(msg: str) -> None:
+        """Xóa dòng đang nhập, in thông báo mới rồi vẽ lại dòng nhắc `> ` kèm nội dung người dùng đang gõ dở."""
         with print_lock:
             current = "".join(input_buffer)
             clear_current_line()
@@ -182,6 +183,7 @@ def run_cli(my_name: str, my_port: int, controller: Any) -> None:
     stop_event = threading.Event()
 
     def _cli_print(text: str) -> None:
+        """Hàm callback in tin nhắn/thông báo an toàn ra màn hình CLI mà không làm vỡ dòng đang gõ."""
         print_message_clean(text, "".join(input_buffer), print_lock, prompt=PROMPT)
 
     if controller is not None:

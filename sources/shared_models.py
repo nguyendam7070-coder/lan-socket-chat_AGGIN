@@ -11,6 +11,7 @@ DOWNLOAD_DIR = "downloads"
 
 class Peer:
     def __init__(self, name: str, ip: str, tcp_port: int, status: str = "online"):
+        """Khởi tạo đối tượng Peer với tên, IP, cổng TCP, trạng thái và mốc thời gian last_seen hiện tại."""
         self.name = name
         self.ip = ip
         self.tcp_port = int(tcp_port)
@@ -36,6 +37,7 @@ class Peer:
 
 class ChatMessage:
     def __init__(self, sender_name: str, text: str, is_me: bool = False):
+        """Khởi tạo đối tượng ChatMessage gồm người gửi, nội dung, cờ is_me và thời gian HH:MM:SS."""
         self.sender_name = sender_name
         self.text = text
         self.is_me = is_me

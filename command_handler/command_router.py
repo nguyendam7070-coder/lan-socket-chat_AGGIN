@@ -18,10 +18,12 @@ from typing import Any, Callable, List, Tuple
 
 
 def is_command(raw_input: str) -> bool:
+    """Kiểm tra chuỗi người dùng nhập có phải câu lệnh bắt đầu bằng dấu `/` hay không."""
     return raw_input.strip().startswith("/")
 
 
 def parse_command_line(raw_input: str) -> Tuple[str, List[str]]:
+    """Tách dòng lệnh thành tuple (tên_lệnh_chữ_thường, danh_sách_tham_số)."""
     stripped = raw_input.strip()
     if not stripped:
         return ("", [])
@@ -37,6 +39,7 @@ def route_input(
     session_manager: Any,
     print_notice: Callable[[str], None],
 ) -> bool:
+    """Điều hướng dữ liệu nhập: nếu không bắt đầu bằng `/` thì gửi tin nhắn chat; nếu là lệnh thì gọi handler tương ứng (trả False khi `/quit`)."""
     if not raw_input or not raw_input.strip():
         return True
 

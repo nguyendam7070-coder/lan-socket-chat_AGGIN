@@ -28,6 +28,7 @@ from typing import Callable, Optional, Any, List
 def handle_list(
   tracker: Any,
   print_callback: Callable[[str], None]) -> None:
+  """Xử lý lệnh /list: lấy danh sách bạn bè đang online từ tracker và in bảng STT, Tên, IP, Port, trạng thái."""
   peers = tracker.get_online_peers() if hasattr(tracker, "get_online_peers") else []
   if not peers:
     print_callback("[Hệ thống] Hiện không có bạn bè nào đang online.")
@@ -53,6 +54,7 @@ def handle_chat(
     tracker: Any,
     print_callback: Callable[[str], None]
 ) -> None:
+  """Xử lý lệnh /chat <STT|Tên>: lấy danh sách peer online và mở phiên trò chuyện với đối tác khớp từ khóa."""
   if not args:
     print_callback("[Lỗi] Thiếu tham số \nCú pháp: /chat <STT hoặc Tên>")
     return
@@ -76,6 +78,7 @@ def handle_send(
       file_sender_callback: Callable[[str, str, int], None],
       print_callback: Callable[[str], None]
 ) -> None:
+  """Xử lý lệnh /send <file>: kiểm tra đối tác đang chat, file tồn tại và khác rỗng rồi gọi callback gửi file."""
   if not args:
       print_callback("[Lỗi] Thiếu đường dẫn file! Cú pháp: /send <đường_dẫn_tệp_tin>")
       return
@@ -108,6 +111,7 @@ def handle_leave(
       session_manager: Any,
       print_callback: Callable[[str],None],
 ) -> None:
+  """Xử lý lệnh /leave: thoát phiên trò chuyện hiện tại qua session_manager và thông báo kết quả."""
 
   left_peer = session_manager.leave_current_chat()
   if left_peer:
@@ -121,6 +125,7 @@ def handle_status(
       change_status_callback: Callable[[str], None],
       print_callback: Callable[[str], None],
 ) -> None:
+  """Xử lý lệnh /status <online|away>: kiểm tra trạng thái hợp lệ rồi gọi callback cập nhật để phát UDP HELLO."""
   if not args:
     print_callback("[Lỗi] Thiếu trạng thái! \nCú pháp: /status <online|away>")
     return
@@ -138,6 +143,7 @@ def handle_status(
 def handle_help(
       print_callback: Callable[[str], None],
 ) -> None:
+   """Xử lý lệnh /help: in bảng hướng dẫn cú pháp 7 lệnh điều khiển hệ thống qua print_callback."""
    help_text = ("=================== HƯỚNG DẪN CÁC CÂU LỆNH HỆ THỐNG ===================\n"
         "  /list                 : Xem danh sách bạn bè online kèm STT, Tên, IP, Trạng thái\n"
         "  /chat <tên|STT>       : Bắt đầu cuộc trò chuyện với bạn bè theo tên hoặc STT\n"
@@ -154,6 +160,7 @@ def handle_quit(
       quit_callback: Callable[[], None],
       print_callback: Callable[[str], None]
 ) -> None:
+   """Xử lý lệnh /quit: thông báo ngắt kết nối và gọi quit_callback để đóng toàn bộ luồng rồi thoát."""
 
    print_callback("[Hệ thống] Đang ngắt kết nối...")
    quit_callback()

@@ -22,6 +22,7 @@ except ImportError:
                 status: str = "online",
                 last_seen: Optional[float] = None
             ) -> None:
+                """Khởi tạo lớp Peer dự phòng khi chạy thử nghiệm độc lập module giao diện."""
                 self.name = name
                 self.ip = ip
                 self.tcp_port = int(tcp_port)
@@ -30,6 +31,7 @@ except ImportError:
 
             @property
             def peer_id(self) -> str:
+                """Trả về chuỗi định danh `ip:tcp_port` cho lớp Peer dự phòng."""
                 return f"{self.ip}:{self.tcp_port}"
 
 
@@ -54,6 +56,7 @@ class PeerListView(customtkinter.CTkScrollableFrame):
         self.grid_columnconfigure(0, weight=1)
 
     def _get_peer_colors(self, is_active: bool) -> tuple:
+        """Trả về bộ ba màu (nền thẻ, màu hover, màu chữ) tùy theo thẻ peer có đang được chọn hay không và theo theme."""
         if self._current_theme:
             btn_fg = self._current_theme.get("active_peer", "#dbeafe") if is_active else "transparent"
             hover_color = self._current_theme.get("active_peer_hover", "#bfdbfe") if is_active else self._current_theme.get("normal_peer_hover", "#e2e8f0")
@@ -159,12 +162,14 @@ class PeerListView(customtkinter.CTkScrollableFrame):
                 bind_widgets.append(unread_label)
 
             def _on_enter(_e: Any, p_id: str = pid) -> None:
+                """Đổi màu nền thẻ peer sang màu hover khi con trỏ chuột di vào."""
                 item = self._peer_items.get(p_id)
                 if item:
                     _, hover_c, _ = self._get_peer_colors(p_id == self.current_partner_id)
                     item["card"].configure(fg_color=hover_c)
 
             def _on_leave(_e: Any, p_id: str = pid) -> None:
+                """Khôi phục màu nền thẻ peer khi con trỏ chuột rời khỏi thẻ."""
                 item = self._peer_items.get(p_id)
                 if item:
                     fg_c, _, _ = self._get_peer_colors(p_id == self.current_partner_id)

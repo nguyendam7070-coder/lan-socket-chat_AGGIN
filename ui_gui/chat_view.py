@@ -114,6 +114,7 @@ except ImportError:
                 file_path: Optional[str] = None,
                 file_size: int = 0
             ) -> None:
+                """Khởi tạo lớp ChatMessage dự phòng khi chạy thử nghiệm độc lập module ChatView."""
                 self.sender_name = sender_name
                 self.text = text
                 self.is_me = is_me
@@ -415,10 +416,12 @@ class ChatView(customtkinter.CTkFrame):
         active_cat = {"name": EMOTE_CATEGORIES[0][0]}
 
         def _pick(em: str) -> None:
+            """Chèn biểu tượng cảm xúc vừa chọn vào vị trí con trỏ trong ô nhập tin nhắn."""
             self.msg_entry.insert("insert", em)
             self.msg_entry.focus_set()
 
         def _render_category(cat_name: str) -> None:
+            """Vẽ lại lưới các nút Twemoji theo nhóm danh mục (`cat_name`) đang được chọn."""
             active_cat["name"] = cat_name
             for name, tbtn in tab_buttons.items():
                 selected = (name == cat_name)
@@ -479,7 +482,9 @@ class ChatView(customtkinter.CTkFrame):
         popup.bind("<Escape>", lambda _e: self._close_emote_picker())
 
         def _on_focus_out(_e: Any = None) -> None:
+            """Đặt lịch kiểm tra đóng bảng chọn emote sau 140ms khi cửa sổ popup mất tiêu điểm."""
             def _check_close() -> None:
+                """Đóng bảng chọn emote nếu người dùng đã click ra ngoài popup."""
                 if not popup.winfo_exists():
                     return
                 try:
@@ -508,6 +513,7 @@ class ChatView(customtkinter.CTkFrame):
     def _on_entry_focus_out(self, _event: Any = None) -> None:
         """Đóng bảng gợi ý lệnh khi ô nhập mất focus (trừ trường hợp đang bấm vào chính bảng lệnh)."""
         def _check() -> None:
+            """Kiểm tra tiêu điểm hiện tại sau 120ms; đóng popup gợi ý lệnh nếu focus đã rời khỏi ô nhập và popup."""
             if not self.winfo_exists() or self._cmd_popup is None or not self._cmd_popup.winfo_exists():
                 return
             try:
@@ -603,9 +609,11 @@ class ChatView(customtkinter.CTkFrame):
             lbl_desc.pack(side="left", fill="x", expand=True, padx=(0, 8), pady=3)
 
             def _enter(_e: Any, r: customtkinter.CTkFrame = row) -> None:
+                """Tô màu nền hàng lệnh gợi ý khi rê chuột vào."""
                 r.configure(fg_color=hover)
 
             def _leave(_e: Any, r: customtkinter.CTkFrame = row) -> None:
+                """Trả nền hàng lệnh gợi ý về trong suốt khi chuột rời đi."""
                 r.configure(fg_color="transparent")
 
             for w in (row, lbl_cmd, lbl_desc):
@@ -652,6 +660,7 @@ class ChatView(customtkinter.CTkFrame):
             return
         if kind == "url":
             def _worker() -> None:
+                """Tải ảnh/GIF từ URL trong luồng nền rồi gọi callback gửi file trên luồng giao diện chính."""
                 local_path = download_media_url(value)
                 if local_path and self.winfo_exists():
                     self.after(0, lambda p=local_path: self.on_send_file(p) if self.on_send_file else None)
@@ -710,6 +719,7 @@ class ChatView(customtkinter.CTkFrame):
             return
 
         def _render_step(index: int) -> None:
+            """Hiển thị lần lượt từng tin nhắn lịch sử cách nhau 30ms để tạo hiệu ứng thác nước."""
             if index < len(history):
                 msg = history[index]
                 self.add_message(
@@ -851,6 +861,7 @@ class ChatView(customtkinter.CTkFrame):
                 gif_tag.pack(side="right", padx=(4, 10), pady=3)
 
                 def _step() -> None:
+                    """Chuyển sang khung hình GIF kế tiếp và hẹn giờ theo thời lượng delay của khung đó."""
                     if not state["alive"] or not state["playing"] or not gif_lbl.winfo_exists():
                         state["job"] = None
                         return
@@ -861,6 +872,7 @@ class ChatView(customtkinter.CTkFrame):
                     self._media_jobs.append(job)
 
                 def _toggle(_e: Any = None) -> None:
+                    """Chuyển đổi trạng thái phát hoặc tạm dừng GIF (hiển thị icon Play đè lên khi tạm dừng)."""
                     state["playing"] = not state["playing"]
                     if state["playing"]:
                         ctrl_btn.configure(image=self._pause_icon, text="")
@@ -926,6 +938,7 @@ class ChatView(customtkinter.CTkFrame):
                 vid_lbl.pack(anchor="w", padx=4, pady=(4, 4))
 
             def _fmt_secs(sec: float) -> str:
+                """Định dạng số giây thành chuỗi thời gian `phút:giây` (ví dụ `1:05`)."""
                 s = max(0, int(sec))
                 return f"{s // 60}:{s % 60:02d}"
 
@@ -1005,6 +1018,7 @@ class ChatView(customtkinter.CTkFrame):
             time_lbl.pack(side="right", padx=(4, 8), pady=3)
 
             def _render_video_frame(frame_bgr: Any, overlay_play: bool = False) -> None:
+                """Chuyển frame OpenCV BGR sang ảnh bo góc (tùy chọn phủ icon Play) và hiển thị lên khung video."""
                 from PIL import Image as PILImage, ImageDraw as PILDraw
 
                 rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
@@ -1026,6 +1040,7 @@ class ChatView(customtkinter.CTkFrame):
                 vid_lbl.configure(text="", image=ctk_f)
 
             def _update_time_ui(frame_idx: int) -> None:
+                """Cập nhật nhãn thời gian phát và vị trí thanh trượt tua video theo chỉ số frame hiện tại."""
                 cur_s = frame_idx / max(1.0, state_v["fps"])
                 if total_secs > 0:
                     time_lbl.configure(text=f"{_fmt_secs(cur_s)} / {_fmt_secs(total_secs)}")
@@ -1035,6 +1050,7 @@ class ChatView(customtkinter.CTkFrame):
                     time_lbl.configure(text=_fmt_secs(cur_s))
 
             def _cancel_video_job() -> None:
+                """Hủy tác vụ hẹn giờ `after` đang chạy của trình phát video nội tuyến (nếu có)."""
                 if state_v["job"] is not None:
                     try:
                         self.after_cancel(state_v["job"])
@@ -1043,6 +1059,7 @@ class ChatView(customtkinter.CTkFrame):
                     state_v["job"] = None
 
             def _pause_video() -> None:
+                """Tạm dừng phát video nội tuyến và phủ icon Play lên khung hình cuối vừa hiển thị."""
                 state_v["playing"] = False
                 _cancel_video_job()
                 play_btn.configure(image=self._play_icon, text="")
@@ -1057,6 +1074,7 @@ class ChatView(customtkinter.CTkFrame):
                     vid_lbl.configure(text="", image=ctk_p)
 
             def _next_frame() -> None:
+                """Đọc và đồng bộ frame video tiếp theo theo đồng hồ thực tế (`perf_counter`); hết video thì quay về đầu."""
                 if not state_v["alive"] or not state_v["playing"] or not vid_lbl.winfo_exists():
                     state_v["job"] = None
                     return
@@ -1096,6 +1114,7 @@ class ChatView(customtkinter.CTkFrame):
                 self._media_jobs.append(job)
 
             def _toggle_video(_e: Any = None) -> None:
+                """Bật phát hoặc tạm dừng video nội tuyến khi bấm vào khung hình hoặc nút Play/Pause."""
                 if cv2 is None:
                     time_lbl.configure(text="Thiếu opencv")
                     return
@@ -1121,6 +1140,7 @@ class ChatView(customtkinter.CTkFrame):
                 _next_frame()
 
             def _on_seek(val: float) -> None:
+                """Tua VideoCapture tới chỉ số frame tương ứng trên thanh trượt và vẽ lại khung hình tại vị trí đó."""
                 if cv2 is None or total_frames <= 0:
                     return
                 target = max(0, min(int(val), total_frames - 1))
@@ -1144,6 +1164,7 @@ class ChatView(customtkinter.CTkFrame):
                     state_v["seeking"] = False
 
             def _cleanup_video(_e: Any = None) -> None:
+                """Hủy lịch phát và giải phóng tài nguyên `cv2.VideoCapture` khi widget video bị hủy."""
                 state_v["alive"] = False
                 state_v["playing"] = False
                 _cancel_video_job()
