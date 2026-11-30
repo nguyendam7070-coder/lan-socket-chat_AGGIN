@@ -13,7 +13,7 @@ Nếu bạn xem repo này trên GitHub (nhánh `main` chỉ chứa mã nguồn v
 ## 1. Cách cài đặt & Chạy nhanh (Bộ cài đặt Windows — Khuyên dùng)
 
 Nếu chỉ muốn cài và dùng ngay (không cần cài Python):
-1. Tải **`LANMESS_Setup.exe`** từ mục **Releases** 
+1. Tải **`LANMESS_Setup.exe`** từ mục **Releases** và chạy
    *(Nếu Windows SmartScreen hiện cảnh báo "Windows protected your PC", bấm **More info → Run anyway**).*
 2. Ấn **Next → Install → Finish**.
 3. Mở **LANMESS** từ Desktop hoặc Start Menu, nhập **Tên hiển thị** và **Cổng TCP** (mặc định `49152`).
@@ -26,7 +26,7 @@ Nếu chỉ muốn cài và dùng ngay (không cần cài Python):
 ## 2. Chạy trực tiếp không cần cài đặt (`LANMESS.exe`)
 
 Nếu muốn chạy nhanh để thử nghiệm mà không cần cài đặt vào máy:
-1. Tải **`LANMESS.exe`** từ mục **Releases**
+1. Tải **`LANMESS.exe`** từ mục **Releases** và chạy
 2. Nhập **Tên hiển thị** và **Cổng TCP** ở lần mở đầu tiên (nếu chạy 2 cửa sổ trên cùng máy thì chọn cổng khác).
    * Cấu hình, lịch sử chat và file vẫn lưu tại `%LOCALAPPDATA%\LANMESS` và `Downloads\LANMESS`.
 
