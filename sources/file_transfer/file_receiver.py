@@ -2,6 +2,8 @@
 import sys
 import os
 import socket
+import threading
+import uuid
 from typing import Optional, Callable
 
 # Đảm bảo import được khi chạy trực tiếp từ thư mục con
@@ -15,6 +17,8 @@ class FileReceiver:
     Xử lý nhận luồng byte dữ liệu file qua TCP Socket.
     Đảm bảo kiểm tra lỗi, tính phần trăm tiến độ và tự dọn dẹp file .part khi đứt kết nối.
     """
+
+    _rename_lock = threading.Lock()
 
     def __init__(self, download_dir: str = DOWNLOAD_DIR) -> None:
         """Khởi tạo bộ nhận file với thư mục lưu trữ đích và tự động tạo thư mục nếu chưa tồn tại."""
@@ -34,16 +38,9 @@ class FileReceiver:
         if not safe_filename:
             safe_filename = "unnamed_received_file"
 
-        # Đường dẫn file tạm .part và file chính thức
-        part_filepath = os.path.join(self.download_dir, f"{safe_filename}.part")
+        # Đường dẫn file tạm .part duy nhất theo từng lượt truyền (tránh xung đột khi nhiều người gửi cùng tên file)
+        part_filepath = os.path.join(self.download_dir, f"{safe_filename}.{uuid.uuid4().hex[:8]}.part")
         final_filepath = os.path.join(self.download_dir, safe_filename)
-
-        # Nếu file đã tồn tại trùng tên, đổi tên để không ghi đè (VD: file(1).png)
-        base, ext = os.path.splitext(safe_filename)
-        counter = 1
-        while os.path.exists(final_filepath):
-            final_filepath = os.path.join(self.download_dir, f"{base}_{counter}{ext}")
-            counter += 1
 
         received_bytes = 0
         file_obj = None
@@ -94,8 +91,14 @@ class FileReceiver:
             file_obj.close()
             file_obj = None
 
-            # Đổi tên từ .part sang file chính thức
-            os.replace(part_filepath, final_filepath)
+            # Khóa đồng bộ chọn tên đích và đổi tên từ .part sang file chính thức
+            with self._rename_lock:
+                base, ext = os.path.splitext(safe_filename)
+                counter = 1
+                while os.path.exists(final_filepath):
+                    final_filepath = os.path.join(self.download_dir, f"{base}_{counter}{ext}")
+                    counter += 1
+                os.replace(part_filepath, final_filepath)
             return final_filepath
 
         except Exception as e:
