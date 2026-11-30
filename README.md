@@ -1,56 +1,68 @@
-** Nhấn tổ hợp phím **`Ctrl + Shift + V`** để mở chế độ xem Markdown trực quan!
-# 💬 LAN Chat & File Sharing (TCP & UDP Socket Project)
+# Hướng dẫn cài đặt & sử dụng LANMESS
 
-Dự án môn **Mạng Máy Tính** — Ứng dụng Chat ngang hàng (Peer-to-Peer) và Chia sẻ File trên mạng LAN sử dụng **Python Native Socket API (`UDP` + `TCP`)**, kết hợp giao diện đồ họa **CustomTkinter (Dark Mode)** và giao diện dòng lệnh **Console CLI (`--cli`)**.
+## 1. Cách cài đặt & Chạy nhanh (Bộ cài đặt Windows — Khuyên dùng)
 
----
-
-## 📚 MỤC LỤC TÀI LIỆU HƯỚNG DẪN CHO NHÓM (ĐỌC TRƯỚC KHI CODE)
-
-Toàn bộ tài liệu hướng dẫn chi tiết đã được biên soạn sẵn trong thư mục [`docs/`](./docs/). Các thành viên hãy đọc theo thứ tự sau:
-
-1. 📘 **[01_GIAI_THICH_DE_BAI.md](./docs/01_GIAI_THICH_DE_BAI.md)** — Giải thích chi tiết toàn bộ yêu cầu đề bài của thầy, tại sao dùng cả UDP lẫn TCP, mô hình 6 luồng và thang điểm Rubric 100 điểm.
-2. 🛠️ **[02_CAI_DAT_VA_TAI_DU_AN.md](./docs/02_CAI_DAT_VA_TAI_DU_AN.md)** — Hướng dẫn tải dự án từ GitHub (`git clone`), tạo môi trường ảo `.venv`, cài thư viện `customtkinter` và mở tường lửa Windows.
-3. 📅 **[03_QUY_TRINH_MOI_NGAY.md](./docs/03_QUY_TRINH_MOI_NGAY.md)** — Quy trình 3 bước **Trước khi code — Trong khi code — Sau khi code** mỗi ngày để không bao giờ bị xung đột Git.
-4. 🧰 **[04_TONG_HOP_LENH_GIT.md](./docs/04_TONG_HOP_LENH_GIT.md)** — Bảng tra cứu nhanh tất cả các lệnh Git thường dùng và cách xử lý sự cố (hoàn tác file sửa nhầm, cất tạm code...).
-5. 🧩 **[05_MO_HINH_VA_PHOI_HOP_ABC.md](./docs/05_MO_HINH_VA_PHOI_HOP_ABC.md)** — Giải thích kiến trúc kết nối giữa 3 thành viên **A - B - C**, mục tiêu/vai trò của từng người, phần nào được tự sửa, phần nào sửa phải báo cho nhau.
-6. ✅ **[06_BANG_CHAM_CONG_CHUNG_VA_RIENG.md](./docs/06_BANG_CHAM_CONG_CHUNG_VA_RIENG.md)** — Bảng chấm công tiến độ chung của nhóm và bảng checklist công việc riêng cho từng thành viên A, B, C qua 4 tuần.
+Nếu chỉ muốn cài và dùng ngay (không cần cài Python):
+1. Chạy file **`app\LANMESS_Setup.exe`** trong thư mục này.
+   *(Nếu Windows SmartScreen hiện cảnh báo "Windows protected your PC", bấm **More info → Run anyway**).*
+2. Ấn **Next → Install → Finish**.
+3. Mở **LANMESS** từ Desktop hoặc Start Menu, nhập **Tên hiển thị** và **Cổng TCP** (mặc định `49152`).
+   * Cấu hình & lịch sử chat lưu tại: `%LOCALAPPDATA%\LANMESS`
+   * File nhận được lưu tại: `Downloads\LANMESS`
+   * Gỡ cài đặt qua **Windows Settings → Apps → Installed apps → LANMESS → Uninstall**.
 
 ---
 
-## 👥 PHÂN CÔNG VAI TRÒ 3 THÀNH VIÊN TRONG NHÓM
+## 2. Chạy trực tiếp không cần cài đặt (`LANMESS.exe`)
 
-| Thành viên | File phụ trách chính | Mục tiêu & Vai trò cốt lõi | Lệnh tự chạy kiểm thử riêng |
-| :--- | :--- | :--- | :--- |
-| **👤 Thành viên A**<br>*(Network & Protocol)* | [`member_a_network.py`](./member_a_network.py) | • Phát/Nghe UDP Broadcast cổng `9999` (chu kỳ 3s).<br>• Mở cổng TCP Server đón kết nối mới.<br>• Đóng khung/Bóc tách gói tin `MSG`, `FILE`, `BYE` (`recv_exact` chống dính/xé gói) và lưu file vào `downloads/`. | `.\.venv\Scripts\python.exe member_a_network.py --name Quan --port 5001` |
-| **👤 Thành viên B**<br>*(Core Logic & Session)* | [`member_b_logic.py`](./member_b_logic.py) | • Quản lý danh sách Online Peers, tự xóa người quá **10s** không phản hồi.<br>• Xử lý kết nối `/chat`, `/leave`, lưu lịch sử và đếm tin chưa đọc (`unread`).<br>• Tạo luồng gửi file ngầm (`FileSenderThread`) kèm tính `%` tiến độ. | `.\.venv\Scripts\python.exe member_b_logic.py` |
-| **👤 Thành viên C**<br>*(GUI/CLI & Integration)* | [`member_c_gui.py`](./member_c_gui.py)<br>[`lanchat.py`](./lanchat.py) | • Giao diện đồ họa **CustomTkinter (Dark Mode)** + thanh `CTkProgressBar`.<br>• Giao diện **Console CLI (`--cli`)** chống vỡ dòng khi đang gõ bằng mã ANSI `\r\033[K`.<br>• Phân tích 7 câu lệnh `/` và chụp gói tin **Wireshark**. | `.\.venv\Scripts\python.exe member_c_gui.py` |
-| **🤝 Dùng chung** | [`shared_models.py`](./shared_models.py) | • Chứa hằng số (`UDP_PORT = 9999`, `PEER_TIMEOUT = 10.0`) và class `Peer`, `ChatMessage`. | — |
+Nếu muốn chạy nhanh để thử nghiệm mà không cần cài đặt vào máy:
+1. Bấm đúp chạy thẳng file **`app\LANMESS.exe`** trong thư mục này.
+2. Nhập **Tên hiển thị** và **Cổng TCP** ở lần mở đầu tiên (nếu chạy 2 cửa sổ trên cùng máy thì chọn cổng khác).
+   * Cấu hình, lịch sử chat và file vẫn lưu tại `%LOCALAPPDATA%\LANMESS` và `Downloads\LANMESS`.
 
 ---
 
-## 🚀 HƯỚNG DẪN CHẠY NHANH (QUICK START)
+## 3. Cách cài đặt & Chạy từ mã nguồn (Python)
 
-### 1. Cài đặt lần đầu sau khi `git clone`
+### Yêu cầu
+* **Python 3.10+**
+
+### Cài đặt thư viện
 ```powershell
+cd sources
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install customtkinter
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### 2. Chạy ứng dụng (Mở 2–3 cửa sổ Terminal để chat thật với nhau trên 1 máy hoặc nhiều máy)
-* **Chế độ Giao diện Đồ họa (GUI CustomTkinter - Mặc định):**
+### Chạy ứng dụng
+* **Giao diện Đồ họa (GUI — mặc định):**
   ```powershell
-  # Cửa sổ 1 (Quân - Cổng TCP 5001):
-  .\.venv\Scripts\python.exe lanchat.py --name Quan --port 5001
+  # Cửa sổ / Máy 1 (Tên 1 - Cổng TCP 49152)
+  .\.venv\Scripts\python.exe main.py --name ten_1 --port 49152
 
-  # Cửa sổ 2 (Minh - Cổng TCP 5002):
-  .\.venv\Scripts\python.exe lanchat.py --name Minh --port 5002
+  # Cửa sổ / Máy 2 (Tên 2 - Cổng TCP 49153)
+  .\.venv\Scripts\python.exe main.py --name ten_2 --port 49153
   ```
-* **Chế độ Giao diện Dòng lệnh (Console CLI chuẩn Mục 4.2 & 4.3 của thầy):**
+* **Giao diện Dòng lệnh (Console CLI):**
   ```powershell
-  .\.venv\Scripts\python.exe lanchat.py --name Quan --port 5001 --cli
+  .\.venv\Scripts\python.exe main.py --name ten --port 49152 --cli
   ```
-* **Chế độ Giả lập (Mock Mode - Có sẵn 3 bạn ảo tự trả lời để test giao diện):**
-  ```powershell
-  .\.venv\Scripts\python.exe lanchat.py --name Quan --port 5001 --mock
-  ```
+---
+
+## 3. Các lệnh hỗ trợ trong ứng dụng
+| Lệnh | Mô tả |
+| :--- | :--- |
+| `/list` | Hiển thị danh sách bạn bè đang online |
+| `/chat <tên\|STT>` | Mở cuộc trò chuyện TCP với người dùng được chọn |
+| `/send <đường_dẫn>` | Gửi file tới đối tác đang chat |
+| `/leave` | Rời khỏi cuộc trò chuyện hiện tại |
+| `/status <online\|away>` | Đổi trạng thái hiển thị (phát qua UDP) |
+| `/help` | Xem danh sách các lệnh hỗ trợ |
+| `/quit` | Thoát chương trình |
+
+---
+
+## 4. Lưu ý
+1. Khi thử nghiệm qua mạng LAN/Wi-Fi, hai máy cần kết nối **cùng mạng LAN/Wi-Fi** (không bị router bật *AP/Client Isolation* chặn gói UDP Broadcast cổng `9999`).
+2. Nếu chạy từ mã nguồn (`python.exe`), cần cho phép `python.exe` qua **Windows Firewall** để nhận UDP `9999` và kết nối TCP (`49152`, `49153`...).
+3. Nên chọn TCP port trong dải **`49152–65535`** để tránh xung đột cổng với các phần mềm đã đăng ký trước.
