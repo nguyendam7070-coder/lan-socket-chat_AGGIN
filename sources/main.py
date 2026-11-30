@@ -153,15 +153,26 @@ class _AppController:
 
         file_size = os.path.getsize(filepath)
         media_type = detect_media_type(filepath)
-        if self._session and hasattr(self._session, "add_outgoing_file"):
-            self._session.add_outgoing_file(filepath, file_size=file_size, msg_type=media_type)
+        sent_recorded = {"done": False}
+
+        def _on_progress(**kw: Any) -> None:
+            if kw.get("done") and not sent_recorded["done"]:
+                sent_recorded["done"] = True
+                if self._session and hasattr(self._session, "add_outgoing_file"):
+                    self._session.add_outgoing_file(filepath, file_size=file_size, msg_type=media_type)
+            self.on_file_progress(**kw, peer_id=partner.peer_id)
+
+        def _on_send_err(name: str, err: str) -> None:
+            self._emit_notice(f"[Lỗi] Gửi file '{name}' thất bại: {err}")
+            if self._session and hasattr(self._session, "handle_peer_disconnected"):
+                self._session.handle_peer_disconnected(partner.peer_id)
 
         send_file_async(
             filepath=filepath,
             target_ip=partner.ip,
             target_port=partner.tcp_port,
-            progress_callback=lambda **kw: self.on_file_progress(**kw, peer_id=partner.peer_id),
-            on_error=lambda name, err: self._emit_notice(f"[Lỗi] Gửi file '{name}' thất bại: {err}"),
+            progress_callback=_on_progress,
+            on_error=_on_send_err,
             sender_name=self.my_name,
             sender_tcp_port=self.my_port,
         )
@@ -660,9 +671,23 @@ def main() -> None:
 
             def _on_gui_partner_changed(partner: Any, history: List[Any]) -> None:
                 """Cập nhật khung lịch sử chat và làm mới badge unread trên danh sách peer khi đổi đối tác ở GUI."""
-                if partner is not None:
-                    app.after(0, lambda: app.chat_view.display_history(history, animated=False))
-                app.update_peer_list(controller.tracker.get_online_peers(), controller.get_unread_counts())
+                def _apply() -> None:
+                    if partner is not None:
+                        app.current_partner_id = partner.peer_id
+                        app.chat_view.set_partner_info(partner.name, partner.peer_id, getattr(partner, "status", "online"))
+                        app.chat_view.display_history(history, animated=False)
+                    else:
+                        app.current_partner_id = None
+                        app.chat_view.set_partner_info("", "")
+                        app.chat_view.clear_chat()
+                        app.progress_bar.reset_and_hide()
+                    app.peer_list_view.render_peers(
+                        controller.tracker.get_online_peers(),
+                        controller.get_unread_counts(),
+                        app.current_partner_id,
+                    )
+
+                app.after(0, _apply)
 
             if controller._session is not None:
                 controller._session.on_partner_changed = _on_gui_partner_changed
