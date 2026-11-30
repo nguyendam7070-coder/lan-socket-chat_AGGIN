@@ -1,4 +1,4 @@
-# Hướng dẫn cài đặt & sử dụng LANMESS
+﻿# Hướng dẫn cài đặt & sử dụng LANMESS
 
 ## Tải về ứng dụng (Windows `.exe`)
 
@@ -39,7 +39,7 @@ Nếu muốn chạy nhanh để thử nghiệm mà không cần cài đặt vào
 
 ### Cài đặt thư viện
 ```powershell
-cd sources
+cd src
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
