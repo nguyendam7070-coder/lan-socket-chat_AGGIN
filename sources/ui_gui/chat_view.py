@@ -28,14 +28,11 @@ try:
     from ui_gui.media_helper import (
         COMMON_EMOTES,
         add_play_overlay,
-        close_audio_player,
-        create_audio_player,
         cv2,
         detect_media_type,
         download_media_url,
         extract_video_thumbnail,
         format_size,
-        get_audio_duration,
         is_pure_emote,
         load_gif_frames,
         load_image_preview,
@@ -63,14 +60,11 @@ except ImportError:
     from .media_helper import (
         COMMON_EMOTES,
         add_play_overlay,
-        close_audio_player,
-        create_audio_player,
         cv2,
         detect_media_type,
         download_media_url,
         extract_video_thumbnail,
         format_size,
-        get_audio_duration,
         is_pure_emote,
         load_gif_frames,
         load_image_preview,
@@ -1041,7 +1035,6 @@ class ChatView(customtkinter.CTkFrame):
                 "thumb": thumb,
                 "start_wall": 0.0,
                 "start_frame": 0,
-                "audio": None,
             }
             self._media_flags.append(state_v)
 
@@ -1070,6 +1063,20 @@ class ChatView(customtkinter.CTkFrame):
             seek_slider.set(0)
             seek_slider.pack(side="left", fill="x", expand=True, padx=4, pady=3)
 
+            ext_btn = customtkinter.CTkButton(
+                ctrl_bar,
+                text="Mở ngoài",
+                width=64,
+                height=22,
+                corner_radius=8,
+                font=customtkinter.CTkFont(size=10, weight="bold"),
+                fg_color=self._current_theme.get("secondary_btn", "#334155"),
+                hover_color=self._current_theme.get("secondary_btn_hover", "#475569"),
+                text_color=self._current_theme.get("text_main", "#ffffff"),
+                command=lambda p=file_path: open_file_external(p),
+            )
+            ext_btn.pack(side="right", padx=(2, 4), pady=4)
+
             time_lbl = customtkinter.CTkLabel(
                 ctrl_bar,
                 text=f"0:00 / {_fmt_secs(total_secs)}" if total_secs > 0 else "0:00",
@@ -1077,7 +1084,7 @@ class ChatView(customtkinter.CTkFrame):
                 text_color=self._current_theme.get("text_muted", "#94a3b8"),
                 fg_color="transparent",
             )
-            time_lbl.pack(side="right", padx=(4, 8), pady=3)
+            time_lbl.pack(side="right", padx=(4, 4), pady=3)
 
             def _render_video_frame(frame_bgr: Any, overlay_play: bool = False) -> None:
                 """Chuyển frame OpenCV BGR sang ảnh bo góc (tùy chọn phủ icon Play) và hiển thị lên khung video."""
@@ -1124,11 +1131,6 @@ class ChatView(customtkinter.CTkFrame):
                 """Tạm dừng phát video nội tuyến và phủ icon Play lên khung hình cuối vừa hiển thị."""
                 state_v["playing"] = False
                 _cancel_video_job()
-                if state_v["audio"] is not None:
-                    try:
-                        state_v["audio"].set_pause(True)
-                    except Exception:
-                        pass
                 play_btn.configure(image=self._play_icon, text="")
                 if state_v["last_pil"] is not None and vid_lbl.winfo_exists():
                     paused_pil = add_play_overlay(state_v["last_pil"])
@@ -1165,8 +1167,6 @@ class ChatView(customtkinter.CTkFrame):
                     state_v["cur_frame"] = 0
                     state_v["playing"] = False
                     state_v["job"] = None
-                    close_audio_player(state_v["audio"])
-                    state_v["audio"] = None
                     play_btn.configure(image=self._play_icon, text="")
                     _update_time_ui(0)
                     if state_v["thumb"] is not None:
@@ -1205,20 +1205,6 @@ class ChatView(customtkinter.CTkFrame):
                 state_v["playing"] = True
                 state_v["start_wall"] = time.perf_counter()
                 state_v["start_frame"] = state_v["cur_frame"]
-                if state_v["audio"] is None:
-                    ap = create_audio_player(file_path, paused=False)
-                    if ap is not None:
-                        state_v["audio"] = ap
-                        if state_v["cur_frame"] > 0:
-                            try:
-                                ap.seek(state_v["cur_frame"] / max(1.0, state_v["fps"]), relative=False, accurate=True)
-                            except Exception:
-                                pass
-                else:
-                    try:
-                        state_v["audio"].set_pause(False)
-                    except Exception:
-                        pass
                 play_btn.configure(image=self._pause_icon, text="")
                 _next_frame()
 
@@ -1240,11 +1226,6 @@ class ChatView(customtkinter.CTkFrame):
                     state_v["cur_frame"] = target + (1 if ok else 0)
                     state_v["start_wall"] = time.perf_counter()
                     state_v["start_frame"] = state_v["cur_frame"]
-                    if state_v["audio"] is not None:
-                        try:
-                            state_v["audio"].seek(target / max(1.0, state_v["fps"]), relative=False, accurate=True)
-                        except Exception:
-                            pass
                     if ok and frame is not None:
                         _render_video_frame(frame, overlay_play=not state_v["playing"])
                     _update_time_ui(target)
@@ -1252,12 +1233,10 @@ class ChatView(customtkinter.CTkFrame):
                     state_v["seeking"] = False
 
             def _cleanup_video(_e: Any = None) -> None:
-                """Hủy lịch phát và giải phóng tài nguyên `cv2.VideoCapture` cùng luồng âm thanh khi widget bị hủy."""
+                """Hủy lịch phát và giải phóng tài nguyên `cv2.VideoCapture` khi widget video bị hủy."""
                 state_v["alive"] = False
                 state_v["playing"] = False
                 _cancel_video_job()
-                close_audio_player(state_v["audio"])
-                state_v["audio"] = None
                 if state_v["cap"] is not None:
                     try:
                         state_v["cap"].release()
@@ -1269,187 +1248,6 @@ class ChatView(customtkinter.CTkFrame):
             play_btn.configure(command=_toggle_video)
             vid_lbl.bind("<Button-1>", _toggle_video)
             vid_lbl.bind("<Destroy>", _cleanup_video)
-            return
-
-        if resolved_type == "audio" and file_path:
-            filename = os.path.basename(file_path)
-            size_val = file_size or (os.path.getsize(file_path) if os.path.isfile(file_path) else 0)
-            total_secs = get_audio_duration(file_path)
-
-            def _fmt_aud_secs(sec: float) -> str:
-                """Định dạng số giây thành chuỗi phút:giây."""
-                s = max(0, int(sec))
-                return f"{s // 60}:{s % 60:02d}"
-
-            aud_wrap = customtkinter.CTkFrame(parent, fg_color="transparent")
-            aud_wrap.pack(fill="x", padx=10, pady=(8, 8))
-
-            title_lbl = customtkinter.CTkLabel(
-                aud_wrap,
-                text=f"🎵  {filename} ({format_size(size_val)})",
-                wraplength=260,
-                justify="left",
-                text_color=text_color,
-                font=customtkinter.CTkFont(family="Segoe UI" if os.name == "nt" else None, size=12, weight="bold"),
-                fg_color="transparent",
-            )
-            title_lbl.pack(anchor="w", padx=2, pady=(0, 6))
-
-            ctrl_bar = customtkinter.CTkFrame(
-                aud_wrap,
-                fg_color=self._current_theme.get("card_bg", "#1e293b"),
-                corner_radius=12,
-                height=34,
-            )
-            ctrl_bar.pack(fill="x", padx=0, pady=0)
-
-            state_a: Dict[str, Any] = {
-                "playing": False,
-                "player": None,
-                "job": None,
-                "alive": True,
-                "cur_sec": 0.0,
-                "seeking": False,
-            }
-            self._media_flags.append(state_a)
-
-            play_btn = customtkinter.CTkButton(
-                ctrl_bar,
-                text="",
-                image=self._play_icon,
-                width=28,
-                height=24,
-                corner_radius=10,
-                fg_color=self._current_theme.get("secondary_btn", "#334155"),
-                hover_color=self._current_theme.get("secondary_btn_hover", "#475569"),
-                text_color=self._current_theme.get("text_main", "#ffffff"),
-            )
-            play_btn.pack(side="left", padx=(4, 4), pady=4)
-
-            seek_slider = customtkinter.CTkSlider(
-                ctrl_bar,
-                from_=0,
-                to=max(1.0, total_secs),
-                width=145,
-                height=14,
-                button_length=10,
-                progress_color=self._current_theme.get("primary_btn", "#0084ff"),
-            )
-            seek_slider.set(0)
-            seek_slider.pack(side="left", fill="x", expand=True, padx=4, pady=4)
-
-            time_lbl = customtkinter.CTkLabel(
-                ctrl_bar,
-                text=f"0:00 / {_fmt_aud_secs(total_secs)}" if total_secs > 0 else "0:00",
-                font=customtkinter.CTkFont(size=10),
-                text_color=self._current_theme.get("text_muted", "#94a3b8"),
-                fg_color="transparent",
-            )
-            time_lbl.pack(side="right", padx=(4, 8), pady=4)
-
-            def _cancel_aud_job() -> None:
-                """Hủy bộ hẹn giờ cập nhật tiến độ âm thanh."""
-                if state_a["job"] is not None:
-                    try:
-                        self.after_cancel(state_a["job"])
-                    except Exception:
-                        pass
-                    state_a["job"] = None
-
-            def _tick_audio() -> None:
-                """Cập nhật thời gian phát âm thanh định kỳ và tự dừng khi hết bài."""
-                if not state_a["alive"] or not state_a["playing"] or not aud_wrap.winfo_exists():
-                    state_a["job"] = None
-                    return
-                ap = state_a["player"]
-                if ap is None:
-                    return
-                try:
-                    pts = float(ap.get_pts() or 0.0)
-                except Exception:
-                    pts = state_a["cur_sec"]
-                state_a["cur_sec"] = pts
-                if total_secs > 0:
-                    time_lbl.configure(text=f"{_fmt_aud_secs(pts)} / {_fmt_aud_secs(total_secs)}")
-                    if not state_a["seeking"]:
-                        seek_slider.set(min(pts, total_secs))
-                    if pts >= max(0.2, total_secs - 0.15):
-                        state_a["playing"] = False
-                        state_a["cur_sec"] = 0.0
-                        close_audio_player(state_a["player"])
-                        state_a["player"] = None
-                        play_btn.configure(image=self._play_icon, text="")
-                        seek_slider.set(0)
-                        time_lbl.configure(text=f"0:00 / {_fmt_aud_secs(total_secs)}")
-                        state_a["job"] = None
-                        return
-                else:
-                    time_lbl.configure(text=_fmt_aud_secs(pts))
-                job = self.after(200, _tick_audio)
-                state_a["job"] = job
-                self._media_jobs.append(job)
-
-            def _toggle_audio(_e: Any = None) -> None:
-                """Bật phát hoặc tạm dừng file âm thanh nội tuyến."""
-                if state_a["playing"]:
-                    state_a["playing"] = False
-                    _cancel_aud_job()
-                    if state_a["player"] is not None:
-                        try:
-                            state_a["player"].set_pause(True)
-                        except Exception:
-                            pass
-                    play_btn.configure(image=self._play_icon, text="")
-                    return
-
-                if state_a["player"] is None:
-                    ap = create_audio_player(file_path, paused=False)
-                    if ap is None:
-                        time_lbl.configure(text="Không phát được")
-                        return
-                    state_a["player"] = ap
-                    if state_a["cur_sec"] > 0:
-                        try:
-                            ap.seek(state_a["cur_sec"], relative=False, accurate=True)
-                        except Exception:
-                            pass
-                else:
-                    try:
-                        state_a["player"].set_pause(False)
-                    except Exception:
-                        pass
-                state_a["playing"] = True
-                play_btn.configure(image=self._pause_icon, text="")
-                _tick_audio()
-
-            def _on_aud_seek(val: float) -> None:
-                """Tua vị trí phát âm thanh tới số giây trên thanh trượt."""
-                target_s = max(0.0, float(val))
-                state_a["seeking"] = True
-                try:
-                    state_a["cur_sec"] = target_s
-                    if state_a["player"] is not None:
-                        try:
-                            state_a["player"].seek(target_s, relative=False, accurate=True)
-                        except Exception:
-                            pass
-                    time_lbl.configure(
-                        text=f"{_fmt_aud_secs(target_s)} / {_fmt_aud_secs(total_secs)}" if total_secs > 0 else _fmt_aud_secs(target_s)
-                    )
-                finally:
-                    state_a["seeking"] = False
-
-            def _cleanup_audio(_e: Any = None) -> None:
-                """Giải phóng trình phát âm thanh khi widget bị hủy."""
-                state_a["alive"] = False
-                state_a["playing"] = False
-                _cancel_aud_job()
-                close_audio_player(state_a["player"])
-                state_a["player"] = None
-
-            seek_slider.configure(command=_on_aud_seek)
-            play_btn.configure(command=_toggle_audio)
-            aud_wrap.bind("<Destroy>", _cleanup_audio)
             return
 
         if resolved_type == "file" and file_path:

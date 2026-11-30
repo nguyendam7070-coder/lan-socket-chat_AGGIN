@@ -27,19 +27,13 @@ try:
 except ImportError:
     cv2 = None  # type: ignore
 
-try:
-    from ffpyplayer.player import MediaPlayer as _FFMediaPlayer  # type: ignore
-except ImportError:
-    _FFMediaPlayer = None  # type: ignore
-
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".ico"}
 GIF_EXTS = {".gif"}
 VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".wmv", ".m4v"}
-AUDIO_EXTS = {".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac", ".wma"}
 
 
 def detect_media_type(file_path: str) -> str:
-    """Phân loại tệp theo phần mở rộng: image, gif, video, audio hoặc file."""
+    """Phân loại tệp theo phần mở rộng: image, gif, video hoặc file."""
     ext = os.path.splitext(file_path)[1].lower()
     if ext in GIF_EXTS:
         return "gif"
@@ -47,50 +41,7 @@ def detect_media_type(file_path: str) -> str:
         return "image"
     if ext in VIDEO_EXTS:
         return "video"
-    if ext in AUDIO_EXTS:
-        return "audio"
     return "file"
-
-
-def create_audio_player(file_path: str, paused: bool = False) -> Any:
-    """Tạo đối tượng phát âm thanh ffpyplayer (chỉ audio, tắt video) cho file video hoặc audio."""
-    if _FFMediaPlayer is None or not file_path or not os.path.isfile(file_path):
-        return None
-    try:
-        return _FFMediaPlayer(file_path, ff_opts={"vn": True, "paused": paused})
-    except Exception:
-        return None
-
-
-def close_audio_player(player: Any) -> None:
-    """Đóng và giải phóng tài nguyên của trình phát âm thanh ffpyplayer."""
-    if player is not None:
-        try:
-            player.close_player()
-        except Exception:
-            pass
-
-
-def get_audio_duration(file_path: str) -> float:
-    """Lấy thời lượng (giây) của file âm thanh bằng ffpyplayer."""
-    if _FFMediaPlayer is None or not file_path or not os.path.isfile(file_path):
-        return 0.0
-    player = None
-    try:
-        player = _FFMediaPlayer(file_path, ff_opts={"vn": True, "paused": True})
-        deadline = time.perf_counter() + 1.0
-        dur = 0.0
-        while time.perf_counter() < deadline:
-            meta = player.get_metadata() or {}
-            dur = float(meta.get("duration") or 0.0)
-            if dur > 0:
-                break
-            time.sleep(0.02)
-        return max(0.0, dur)
-    except Exception:
-        return 0.0
-    finally:
-        close_audio_player(player)
 
 
 def format_size(size_bytes: int) -> str:
