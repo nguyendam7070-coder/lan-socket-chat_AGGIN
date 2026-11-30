@@ -304,7 +304,7 @@ def _get_history_storage_path(my_name: str) -> str:
     return os.path.join(_get_app_data_dir(), "history", f"{safe}.json")
 
 
-def _find_available_tcp_port(start_port: int = 5001, max_tries: int = 50) -> int:
+def _find_available_tcp_port(start_port: int = 49152, max_tries: int = 50) -> int:
     """Quét tuần tự từ start_port (tối đa max_tries cổng) để tìm một cổng TCP còn trống."""
     for p in range(start_port, min(65536, start_port + max_tries)):
         if _is_tcp_port_available(p):
@@ -335,7 +335,7 @@ def _prompt_gui_startup_config(default_name: str, default_port: int) -> Optional
     name_entry.insert(0, default_name)
     name_entry.pack(pady=6)
 
-    port_entry = customtkinter.CTkEntry(dialog, width=280, height=34, placeholder_text="Cổng TCP (vd: 5001)")
+    port_entry = customtkinter.CTkEntry(dialog, width=280, height=34, placeholder_text="Cổng TCP (49152 - 65535)")
     port_entry.insert(0, str(default_port))
     port_entry.pack(pady=6)
 
@@ -423,7 +423,7 @@ def main() -> None:
                 args.name, args.port = chosen
         else:
             default_name = (socket.gethostname() or "User").strip() or "User"
-            default_port = args.port if args.port_provided else _find_available_tcp_port(5001)
+            default_port = args.port if args.port_provided else _find_available_tcp_port(49152)
             chosen = _prompt_gui_startup_config(default_name, default_port)
             if chosen is None:
                 return
@@ -431,7 +431,7 @@ def main() -> None:
             _save_user_config(user_cfg_path, args.name, args.port)
     else:
         args.name = (args.name or "User").strip() or "User"
-        args.port = args.port if args.port_provided else 5001
+        args.port = args.port if args.port_provided else 49152
 
     cleanup_callbacks: List[Callable[[], None]] = []
     cleaned_up = False
@@ -647,7 +647,7 @@ def main() -> None:
             controller.register_ui_callbacks(
                 on_notice=app.show_system_notice,
                 on_peers_updated=lambda peers: app.update_peer_list(peers, controller.get_unread_counts()),
-                on_chat_obj=lambda msg: None if (msg.is_me and getattr(msg, "msg_type", "text") == "text") else app.append_chat_message(
+                on_chat_obj=lambda msg: app.append_chat_message(
                     msg.sender_name,
                     msg.text,
                     msg.is_me,

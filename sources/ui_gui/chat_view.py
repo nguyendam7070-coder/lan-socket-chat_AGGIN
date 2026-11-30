@@ -392,9 +392,10 @@ class ChatView(customtkinter.CTkFrame):
         active_cat = {"name": EMOTE_CATEGORIES[0][0]}
 
         def _pick(em: str) -> None:
-            """Chèn biểu tượng cảm xúc vừa chọn vào vị trí con trỏ trong ô nhập tin nhắn."""
+            """Chèn biểu tượng cảm xúc vừa chọn vào vị trí con trỏ trong ô nhập tin nhắn và giữ nguyên bảng chọn."""
             self.msg_entry.insert("insert", em)
-            self.msg_entry.focus_set()
+            if popup.winfo_exists():
+                popup.focus_set()
 
         def _render_category(cat_name: str) -> None:
             """Vẽ lại lưới các nút Twemoji theo nhóm danh mục (`cat_name`) đang được chọn."""
@@ -456,6 +457,8 @@ class ChatView(customtkinter.CTkFrame):
         y = max(10, self.emote_btn.winfo_rooty() - popup.winfo_reqheight() - 8)
         popup.geometry(f"+{x}+{y}")
         popup.bind("<Escape>", lambda _e: self._close_emote_picker())
+        popup.bind("<Return>", lambda _e: (self._handle_send_message(), self._close_emote_picker()))
+        popup.bind("<KP_Enter>", lambda _e: (self._handle_send_message(), self._close_emote_picker()))
 
         def _on_focus_out(_e: Any = None) -> None:
             """Đặt lịch kiểm tra đóng bảng chọn emote sau 140ms khi cửa sổ popup mất tiêu điểm."""
