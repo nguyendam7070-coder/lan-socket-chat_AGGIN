@@ -2,7 +2,7 @@
 
 ## Tải về ứng dụng (Windows `.exe`)
 
-Nếu bạn xem repo này trên GitHub (nhánh `main` chỉ chứa mã nguồn và tài liệu), hãy tải bản dựng sẵn tại mục **Releases**:
+Tải bản dựng sẵn tại mục **Releases**:
 * Trang tải về: **https://github.com/nguyendam7070-coder/lan-socket-chat_AGGIN/releases**
 * Chọn phiên bản mới nhất (Latest), sau đó tải một trong hai tệp trong phần **Assets**:
   * **`LANMESS_Setup.exe`** — Bộ cài đặt Windows hoàn chỉnh (khuyên dùng).
